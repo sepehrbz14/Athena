@@ -16,6 +16,19 @@ orders, fills, positions, account history, cash journal, events, rejections,
 per-instrument metrics, and a hash manifest. Existing output directories are
 never overwritten. Only synthetic fixtures were used to verify this interface.
 
+For a hash-verified replay of already-produced selected signals through the
+shared-account engine, use:
+
+```powershell
+python -m crypto_bot.portfolio_paper_replay --signals .\signals.csv --metadata .\metadata.json --candles .\candles.csv --input-manifest .\input_manifest.json --output .\reports\paper-replay-001
+```
+
+The command verifies all committed input bytes through the frozen signal
+ingestion boundary, requires exact source-close/next-open timing, rejects any
+per-instrument candle gap, and publishes through the same immutable Phase 8
+report writer. It is an offline full-span replay with a fresh independent
+ledger; it does not resume a prior or halted account and has no exchange path.
+
 Athena is a **paper-first** crypto strategy research and backtesting foundation. It deliberately has no exchange credentials or live-order endpoint: a strategy must pass realistic research, independent review, and paper trading before anyone considers connecting capital.
 
 It is not financial advice and it does not claim that a historical edge will persist.

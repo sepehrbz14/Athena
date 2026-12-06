@@ -1,0 +1,291 @@
+"""Synthetic chronology, safety, and publication tests for paper replay."""
+from __future__ import annotations
+
+import csv
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from crypto_bot.models import Candle, Side
+from crypto_bot.portfolio_cli import PortfolioCliError
+from crypto_bot.portfolio_paper_replay import (
+    PaperReplayError,
+    replay_frozen_signal_files,
+    run_portfolio_paper_replay,
+    validate_replay_inputs,
+)
+from crypto_bot.portfolio_simulator import (
+    DecisionProvenance, MarketBar, PortfolioDecision, PortfolioRiskConfig,
+)
+
+
+START = datetime(2025, 1, 1, tzinfo=timezone.utc)
+PROVENANCE = DecisionProvenance("synthetic_replay", "a" * 64, "test.v1")
+
+
+def bar(instrument: str, index: int, *, open_price: float = 100.0,
+        high: float = 101.0, low: float = 99.0, close: float = 100.0,
+        volume: float = 1000.0) -> MarketBar:
+    return MarketBar(instrument, Candle(
+        START + timedelta(minutes=15 * index), open_price, high, low, close, volume,
+    ))
+
+
+def decision(instrument: str, signal_id: int | str, *, confidence: float = .8,
+             budget: float = 100.0, stop: float = 90.0, target=130.0,
+             available_at: datetime | None = None, reference: float = 100.0,
+             strategy: str = "synthetic", side: Side = Side.LONG):
+    return PortfolioDecision(
+        strategy, instrument, side, confidence, budget, signal_id,
+        available_at or START + timedelta(minutes=15), reference, stop, target,
+        PROVENANCE,
+    )
+
+
+def config(**kwargs):
+    values = {
+        "initial_equity_usdt": 10_000.0,
+        "max_participation_rate": 1.0,
+        "max_simultaneous_positions": 8,
+        "max_instrument_notional_usdt": 20_000.0,
+        "max_gross_exposure_usdt": 30_000.0,
+        "minimum_free_collateral_usdt": 0.0,
+    }
+    values.update(kwargs)
+    return PortfolioRiskConfig(**values)
+
+
+class PortfolioPaperReplayTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_multi_instrument_replay_orders_simultaneous_events_deterministically(self):
+        bars = [bar(symbol, index, high=131 if index == 2 else 101)
+                for index in range(3) for symbol in ("BTCUSDT", "ETHUSDT")]
+        decisions = [
+            decision("ETHUSDT", 1, confidence=.8, target=110),
+            decision("BTCUSDT", 1, confidence=.8, target=110),
+        ]
+        first = run_portfolio_paper_replay(
+            bars, decisions, output_path=self.root / "one", config=config(),
+        )
+        second = run_portfolio_paper_replay(
+            list(reversed(bars)), list(reversed(decisions)),
+            output_path=self.root / "two", config=config(),
+        )
+        self.assertEqual(first.simulation.deterministic_sha256,
+                         second.simulation.deterministic_sha256)
+        self.assertEqual(first.replay_sha256, second.replay_sha256)
+        self.assertEqual(len(first.simulation.trades), 2)
+        assessed = [event.instrument_id for event in first.simulation.events
+                    if event.event_type == "BATCH_CANDIDATE_ASSESSED"]
+        self.assertEqual(assessed[:2], ["BTCUSDT", "ETHUSDT"])
+        with (first.report_path / "trade_history.csv").open(encoding="utf-8", newline="") as handle:
+            trade_rows = list(csv.DictReader(handle))
+        self.assertEqual({row["instrument_id"] for row in trade_rows}, {"BTCUSDT", "ETHUSDT"})
+        self.assertEqual(first.simulation.ledger.reconcile({})["cash_delta"], 0)
+        self.assertEqual(
+            {path.name: path.read_bytes() for path in first.report_path.iterdir()},
+            {path.name: path.read_bytes() for path in second.report_path.iterdir()},
+        )
+        manifest = json.loads((first.report_path / "manifest.json").read_text())
+        self.assertEqual(manifest["replay"]["schema_version"], "athena.shared_account_paper_replay.v1")
+        self.assertEqual(manifest["replay"]["portfolio_configuration"]["candle_minutes"], 15)
+        self.assertIn("replay_event_history.jsonl", manifest["files_sha256"])
+        for name, digest in manifest["files_sha256"].items():
+            self.assertEqual(hashlib.sha256((first.report_path / name).read_bytes()).hexdigest(), digest)
+        timeline = [json.loads(line) for line in
+                    (first.report_path / "replay_event_history.jsonl").read_text().splitlines()]
+        available = next(i for i, row in enumerate(timeline) if row["event_type"] == "SIGNAL_AVAILABLE")
+        opened = next(i for i, row in enumerate(timeline)
+                      if row["event_type"] == "MARKET_CANDLE_OPEN"
+                      and row["timestamp"] == "2025-01-01T00:15:00+00:00")
+        self.assertLess(available, opened)
+
+    def test_confidence_priority_and_rejection_are_shared_account_deterministic(self):
+        bars = [bar(symbol, index) for index in range(3) for symbol in ("BTCUSDT", "ETHUSDT")]
+        result = run_portfolio_paper_replay(
+            bars,
+            [decision("ETHUSDT", 2, confidence=.7), decision("BTCUSDT", 1, confidence=.9)],
+            output_path=self.root / "limited",
+            config=config(max_simultaneous_positions=1),
+        )
+        self.assertEqual(len(result.simulation.rejections), 1)
+        self.assertEqual(result.simulation.rejections[0].instrument_id, "ETHUSDT")
+        self.assertEqual(result.simulation.rejections[0].reason, "MAX_POSITIONS_REACHED")
+
+    def test_partial_fill_fees_and_funding_are_exported(self):
+        bars = [bar("BTCUSDT", index, volume=10.0) for index in range(5)]
+        result = run_portfolio_paper_replay(
+            bars, [decision("BTCUSDT", 1, stop=50, target=200)],
+            output_path=self.root / "partial",
+            config=config(max_participation_rate=.1, funding_rate_per_8h=.08),
+        )
+        with (result.report_path / "fills.csv").open(encoding="utf-8", newline="") as handle:
+            fills = list(csv.DictReader(handle))
+        entries = [row for row in fills if row["event_type"] == "ENTRY_FILL"]
+        self.assertGreaterEqual(len(entries), 2)
+        self.assertTrue(any(row["fee_usdt"] for row in entries))
+        with (result.report_path / "cash_ledger.csv").open(encoding="utf-8", newline="") as handle:
+            journal = list(csv.DictReader(handle))
+        self.assertTrue(any(row["entry_type"] == "FUNDING" for row in journal))
+
+    def test_gap_duplicate_missing_execution_and_wrong_reference_fail_closed(self):
+        good_bars = [bar("BTCUSDT", index) for index in range(3)]
+        good_decisions = [decision("BTCUSDT", 1)]
+        with self.assertRaisesRegex(PaperReplayError, "market-data gap"):
+            validate_replay_inputs([good_bars[0], good_bars[2]], good_decisions)
+        failed_report = self.root / "gap-failure"
+        with self.assertRaisesRegex(PaperReplayError, "market-data gap"):
+            run_portfolio_paper_replay(
+                [good_bars[0], good_bars[2]], good_decisions,
+                output_path=failed_report,
+            )
+        self.assertFalse(failed_report.exists())
+        with self.assertRaisesRegex(PaperReplayError, "duplicate market event"):
+            validate_replay_inputs(good_bars + [good_bars[0]], good_decisions)
+        with self.assertRaisesRegex(PaperReplayError, "next-candle execution"):
+            validate_replay_inputs(good_bars[:1], good_decisions)
+        with self.assertRaisesRegex(PaperReplayError, "reference price"):
+            validate_replay_inputs(good_bars, [decision("BTCUSDT", 1, reference=99)])
+        with self.assertRaisesRegex(PaperReplayError, "duplicate signal identity"):
+            validate_replay_inputs(good_bars, good_decisions * 2)
+
+    def test_signal_availability_cannot_be_shifted_or_run_before_source_close(self):
+        bars = [bar("BTCUSDT", index) for index in range(3)]
+        with self.assertRaisesRegex(PaperReplayError, "source candle"):
+            validate_replay_inputs(bars, [decision(
+                "BTCUSDT", 1, available_at=START,
+            )])
+        with self.assertRaisesRegex(PaperReplayError, "source candle"):
+            validate_replay_inputs(bars, [decision(
+                "BTCUSDT", 1, available_at=START + timedelta(minutes=20),
+            )])
+
+    def test_liquidation_uses_canonical_engine_and_report_preserves_safety_state(self):
+        bars = [bar("BTCUSDT", index, open_price=20, high=21, low=19, close=20,
+                    volume=10_000) if index >= 2 else bar("BTCUSDT", index, volume=10_000)
+                for index in range(40)]
+        result = run_portfolio_paper_replay(
+            bars, [decision("BTCUSDT", 1, budget=50, stop=1, target=1000)],
+            output_path=self.root / "liquidation",
+            config=config(initial_equity_usdt=1000, max_entry_risk_usdt=50,
+                   max_aggregate_stop_risk_usdt=950, max_gross_exposure_usdt=20_000,
+                   max_instrument_notional_usdt=20_000, leverage=2, max_leverage=2,
+                   maintenance_margin_rate=.5, funding_rate_per_8h=100),
+        )
+        self.assertTrue(any(event.event_type == "LIQUIDATION_FILL"
+                            for event in result.simulation.events))
+        summary = json.loads((result.report_path / "summary.json").read_text())
+        self.assertEqual(summary["safety_state"], "PERMANENTLY_HALTED")
+
+    def test_report_collision_and_invalid_config_never_publish_complete_output(self):
+        bars = [bar("BTCUSDT", index) for index in range(3)]
+        out = self.root / "existing"
+        out.mkdir()
+        (out / "marker").write_text("leave intact")
+        with self.assertRaises(PortfolioCliError):
+            run_portfolio_paper_replay(bars, [decision("BTCUSDT", 1)], output_path=out)
+        self.assertTrue((out / "marker").exists())
+        invalid_output = self.root / "invalid-config"
+        with self.assertRaises(ValueError):
+            run_portfolio_paper_replay(
+                bars, [decision("BTCUSDT", 1)], output_path=invalid_output,
+                config=config(leverage=4, max_leverage=3),
+            )
+        self.assertFalse(invalid_output.exists())
+
+    def test_interrupted_publication_stays_hidden_and_is_not_auto_recovered(self):
+        bars = [bar("BTCUSDT", index) for index in range(3)]
+        output = self.root / "interrupted"
+        with patch("crypto_bot.portfolio_cli.os.rename", side_effect=OSError("synthetic crash")):
+            with self.assertRaises(OSError):
+                run_portfolio_paper_replay(
+                    bars, [decision("BTCUSDT", 1)], output_path=output,
+                )
+        self.assertFalse(output.exists())
+        staging = list(self.root.glob(".interrupted.staging-*"))
+        self.assertEqual(len(staging), 1)
+        self.assertTrue((staging[0] / "manifest.json").exists())
+        with self.assertRaisesRegex(PortfolioCliError, "inspect before retry"):
+            run_portfolio_paper_replay(
+                bars, [decision("BTCUSDT", 1)], output_path=output,
+            )
+        self.assertFalse(output.exists())
+
+    def test_cli_help_is_available_without_loading_market_data(self):
+        import subprocess
+        import sys
+        completed = subprocess.run(
+            [sys.executable, "-m", "crypto_bot.portfolio_paper_replay", "--help"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertIn("--input-manifest", completed.stdout)
+
+    def test_frozen_input_integration_verifies_hashes_and_preserves_source_bytes(self):
+        signal_path = self.root / "signals.csv"
+        metadata_path = self.root / "metadata.json"
+        candle_path = self.root / "candles.csv"
+        manifest_path = self.root / "input_manifest.json"
+        signal_path.write_text(
+            "signal_id,timestamp,available_at,strategy,direction,confidence,ensemble_selected,reference_price,stop_price,take_profit,forward_outcomes\n"
+            '1,2025-01-01T00:00:00Z,2025-01-01T00:15:00Z,synthetic,long,0.8,true,100,90,130,"{}"\n',
+            encoding="utf-8",
+        )
+        candle_rows = [
+            {"timestamp": f"2025-01-01T00:{minute:02d}:00Z", "open": "100",
+             "high": "101", "low": "99", "close": "100", "volume": "1000"}
+            for minute in (0, 15, 30)
+        ]
+        candle_path.write_text(
+            "timestamp,open,high,low,close,volume\n" + "".join(
+                ",".join(row[key] for key in ("timestamp", "open", "high", "low", "close", "volume")) + "\n"
+                for row in candle_rows
+            ), encoding="utf-8",
+        )
+        metadata_path.write_text(json.dumps({"signals": 1, "candles": 3}), encoding="utf-8")
+        sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+        manifest_path.write_text(json.dumps({
+            "schema_version": "athena.frozen-signal-input-manifest.v1",
+            "signal_schema_version": "athena.frozen_signal_csv.v1",
+            "metadata_schema_version": "athena.frozen-signal-capture-metadata.v1",
+            "candle_schema_version": "athena.ohlcv.csv.v1",
+            "candle_interval_minutes": 15,
+            "signals_sha256": sha(signal_path), "metadata_sha256": sha(metadata_path),
+            "candles_sha256": sha(candle_path),
+        }), encoding="utf-8")
+        originals = {path: path.read_bytes() for path in
+                     (signal_path, metadata_path, candle_path, manifest_path)}
+        outcome = replay_frozen_signal_files(
+            signal_csv_path=signal_path, metadata_path=metadata_path,
+            candle_csv_path=candle_path, input_manifest_path=manifest_path,
+            output_path=self.root / "frozen-replay",
+        )
+        self.assertEqual(len(outcome.simulation.trades), 0)
+        self.assertEqual(originals, {path: path.read_bytes() for path in originals})
+        manifest = json.loads((outcome.report_path / "manifest.json").read_text())
+        self.assertEqual(manifest["replay"]["context"]["selected_signal_count"], 1)
+        self.assertEqual(manifest["replay"]["context"]["ingestion_manifest"]["inputs"]["signals"]["sha256"], sha(signal_path))
+        signal_path.write_text("damaged after commitment", encoding="utf-8")
+        failed_output = self.root / "hash-mismatch"
+        from crypto_bot.frozen_signal_ingestion import FrozenSignalInputError
+        with self.assertRaises(FrozenSignalInputError):
+            replay_frozen_signal_files(
+                signal_csv_path=signal_path, metadata_path=metadata_path,
+                candle_csv_path=candle_path, input_manifest_path=manifest_path,
+                output_path=failed_output,
+            )
+        self.assertFalse(failed_output.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

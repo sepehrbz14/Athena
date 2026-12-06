@@ -230,10 +230,18 @@ def _source_revision(root: Path) -> tuple[str, bool, dict[str, str]]:
             "crypto_bot/portfolio_cli.py", "crypto_bot/portfolio_simulator.py",
             "crypto_bot/portfolio_ledger.py", "crypto_bot/execution.py",
             "crypto_bot/models.py", "crypto_bot/reporting.py",
+            "crypto_bot/portfolio_paper_replay.py",
+            "crypto_bot/frozen_signal_ingestion.py", "pyproject.toml",
+            "schemas/athena2_frozen_signal_v1.schema.json",
+            "schemas/athena_frozen_signal_input_manifest_v1.schema.json",
+            "schemas/athena_frozen_signal_capture_metadata_v1.schema.json",
+            "schemas/athena_frozen_signal_ingestion_manifest_v1.schema.json",
         )
         dirty = any(any(path in line[3:] for path in source_paths) for line in status)
         hashes = {
-            name: hashlib.sha256((root / name).read_bytes()).hexdigest()
+            name: hashlib.sha256(
+                (root / name).read_bytes().replace(b"\r\n", b"\n"),
+            ).hexdigest()
             for name in source_paths
         }
         if not commit:
@@ -278,6 +286,7 @@ def _trade_rows(result, slippage_bps: float) -> list[dict[str, Any]]:
             index for index, event in enumerate(exits)
             if index not in consumed and event.signal_id == trade.signal_id
             and event.timestamp == trade.exit_time
+            and _exit_event_matches_trade(event, trade)
         ), None)
         if event_index is None:
             raise PortfolioCliError(
@@ -292,9 +301,20 @@ def _trade_rows(result, slippage_bps: float) -> list[dict[str, Any]]:
     return rows
 
 
+def _exit_event_matches_trade(event, trade) -> bool:
+    if event.event_type == "POSITION_CLOSED":
+        return (trade.order_id is not None
+                and event.order_id == f"order-{trade.order_id:08d}")
+    if event.event_type == "LIQUIDATION_FILL":
+        return (trade.trade_id is not None
+                and event.order_id == f"liquidation-order-{trade.trade_id:08d}")
+    return False
+
+
 def _build_artifacts(result, config, input_sha, configuration_sha,
                      source_commit, source_dirty, source_hashes,
-                     input_name, bars, decisions) -> dict[str, bytes]:
+                     input_name, bars, decisions, *, extra_files=None,
+                     manifest_extra=None) -> dict[str, bytes]:
     trade_rows = _trade_rows(result, config.slippage_bps)
     journal_rows = [entry.as_schema_record() for entry in result.ledger.journal]
     fee_debits = sum(
@@ -432,7 +452,8 @@ def _build_artifacts(result, config, input_sha, configuration_sha,
         if event.event_type == "POSITION_CLOSED":
             trade = next((trade for trade in result.trades
                           if trade.signal_id == event.signal_id
-                          and trade.exit_time == event.timestamp), None)
+                          and trade.exit_time == event.timestamp
+                          and _exit_event_matches_trade(event, trade)), None)
             if trade is None:
                 raise PortfolioCliError("closed-position event has no corresponding trade")
             normalized = normalize_trade(trade, config.slippage_bps / 10_000)
@@ -513,11 +534,17 @@ def _build_artifacts(result, config, input_sha, configuration_sha,
              "signal_id", "reason", "detail"],
         ),
     }
+    for name, content in (extra_files or {}).items():
+        if not isinstance(name, str) or Path(name).name != name or name in artifacts or name == "manifest.json":
+            raise PortfolioCliError("extra report artifact name is invalid or reserved")
+        if not isinstance(content, bytes):
+            raise PortfolioCliError("extra report artifacts must be immutable bytes")
+        artifacts[name] = content
     output_hashes = {
         name: hashlib.sha256(content).hexdigest()
         for name, content in sorted(artifacts.items())
     }
-    artifacts["manifest.json"] = _json_bytes({
+    manifest = {
         "schema_version": REPORT_SCHEMA,
         "run_sha256": result.deterministic_sha256,
         "input_sha256": input_sha,
@@ -525,6 +552,7 @@ def _build_artifacts(result, config, input_sha, configuration_sha,
         "source_commit": source_commit,
         "source_worktree_dirty": source_dirty,
         "source_files_sha256": source_hashes,
+        "source_hash_policy": "SHA-256 of source/config/schema bytes with CRLF normalized to LF",
         "input_name": input_name,
         "input_date_range_utc": {
             "start": min(bar.candle.timestamp for bar in bars).astimezone(timezone.utc).isoformat(),
@@ -538,8 +566,39 @@ def _build_artifacts(result, config, input_sha, configuration_sha,
         ],
         "source_behavior": "explicit_input_only;no_dataset_discovery;no_future_outcomes",
         "files_sha256": output_hashes,
-    })
+    }
+    extra = dict(manifest_extra or {})
+    if set(extra) & set(manifest):
+        raise PortfolioCliError("extra manifest metadata cannot replace standard provenance")
+    manifest.update(extra)
+    artifacts["manifest.json"] = _json_bytes(manifest)
     return artifacts
+
+
+def publish_report_artifacts(output_path: str | Path, artifacts: dict[str, bytes],
+                             identity_material: str) -> Path:
+    """Publish a complete immutable report using the Phase 8 staging protocol."""
+    output = Path(output_path)
+    parent = output.parent.resolve()
+    parent.mkdir(parents=True, exist_ok=True)
+    output = parent / output.name
+    if output.exists():
+        raise PortfolioCliError("output directory already exists; refusing to overwrite")
+    run_key = hashlib.sha256(identity_material.encode("utf-8")).hexdigest()[:16]
+    staging = parent / f".{output.name}.staging-{run_key}"
+    if staging.exists():
+        raise PortfolioCliError("matching staging directory exists; inspect before retrying")
+    staging.mkdir()
+    for name, content in sorted(artifacts.items()):
+        target = staging / name
+        target.write_bytes(content)
+    try:
+        os.rename(staging, output)
+    except Exception:
+        # A failed publication never touches an existing report. Preserve the
+        # unique staging directory so an operator can inspect or remove it.
+        raise
+    return output
 
 
 def run_portfolio_cli(input_path: str | Path, output_path: str | Path) -> Path:
@@ -561,28 +620,9 @@ def run_portfolio_cli(input_path: str | Path, output_path: str | Path) -> Path:
         source.name, bars, decisions,
     )
 
-    parent = output.parent.resolve()
-    parent.mkdir(parents=True, exist_ok=True)
-    output = parent / output.name
-    if output.exists():
-        raise PortfolioCliError("output directory already exists; refusing to overwrite")
-    run_key = hashlib.sha256(
-        (input_sha + configuration_sha + (source_commit or "unknown")).encode(),
-    ).hexdigest()[:16]
-    staging = parent / f".{output.name}.staging-{run_key}"
-    if staging.exists():
-        raise PortfolioCliError("matching staging directory exists; inspect before retrying")
-    staging.mkdir()
-    try:
-        for name, content in sorted(artifacts.items()):
-            target = staging / name
-            target.write_bytes(content)
-        os.rename(staging, output)
-    except Exception:
-        # A failed publication never touches an existing report. Preserve the
-        # unique staging directory so the operator can inspect or remove it.
-        raise
-    return output
+    return publish_report_artifacts(
+        output, artifacts, input_sha + configuration_sha + source_commit,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
