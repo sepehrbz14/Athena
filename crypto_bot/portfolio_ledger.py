@@ -15,6 +15,7 @@ from decimal import Decimal
 from decimal import InvalidOperation
 import math
 from copy import deepcopy
+from contextlib import contextmanager
 from functools import wraps
 from typing import Any
 
@@ -31,21 +32,11 @@ def _atomic_financial(method):
     def wrapped(self, *args, **kwargs):
         # Copy the graph as one object so shared references (notably an entry
         # event's cached position result and positions[position_id]) stay shared.
-        snapshot = deepcopy({
-            "cash": self.cash, "journal": self.journal, "positions": self.positions,
-            "reservations": self.reservations, "sequence": self._entry_sequence,
-            "events": self._events, "completed": self.completed_positions,
-        })
+        snapshot = self._snapshot_financial_state()
         try:
             return method(self, *args, **kwargs)
         except Exception:
-            self.cash = snapshot["cash"]
-            self.journal = snapshot["journal"]
-            self.positions = snapshot["positions"]
-            self.reservations = snapshot["reservations"]
-            self._entry_sequence = snapshot["sequence"]
-            self._events = snapshot["events"]
-            self.completed_positions = snapshot["completed"]
+            self._restore_financial_state(snapshot)
             raise
     return wrapped
 
@@ -142,8 +133,41 @@ class PortfolioLedger:
         self._post("INITIAL_DEPOSIT", self.initial_cash, datetime(1970, 1, 1, tzinfo=timezone.utc), "initial", memo="initial account funding")
         self._events["initial"] = (("INITIAL_DEPOSIT", self.initial_cash), self.journal[0])
 
+    def _snapshot_financial_state(self) -> dict[str, Any]:
+        return deepcopy({
+            "cash": self.cash, "journal": self.journal, "positions": self.positions,
+            "reservations": self.reservations, "sequence": self._entry_sequence,
+            "events": self._events, "completed": self.completed_positions,
+        })
+
+    def _restore_financial_state(self, snapshot: dict[str, Any]) -> None:
+        self.cash = snapshot["cash"]
+        self.journal = snapshot["journal"]
+        self.positions = snapshot["positions"]
+        self.reservations = snapshot["reservations"]
+        self._entry_sequence = snapshot["sequence"]
+        self._events = snapshot["events"]
+        self.completed_positions = snapshot["completed"]
+
+    @contextmanager
+    def transaction(self):
+        """Atomically group ledger operations across one portfolio event.
+
+        Existing public financial operations remain individually atomic. The
+        outer transaction lets an allocator group reservation replacement,
+        fills, and releases without leaving a partial state if a later step
+        fails.
+        """
+        snapshot = self._snapshot_financial_state()
+        try:
+            yield self
+        except Exception:
+            self._restore_financial_state(snapshot)
+            raise
+
     def _post(self, entry_type: str, amount: Decimal, when: datetime, event_id: str,
-              *, instrument_id: str | None = None, position_id: str | None = None,
+              *, instrument_id: str | None = None, source_signal_id: str | int | None = None,
+              position_id: str | None = None,
               order_id: str | None = None, trade_id: str | None = None, memo: str | None = None) -> CashJournalEntry:
         if not event_id or when.tzinfo is None or when.utcoffset() is None:
             raise ValueError("journal event time must be timezone-aware")
@@ -152,7 +176,8 @@ class PortfolioLedger:
         self._entry_sequence += 1
         entry = CashJournalEntry("athena.cash_journal_entry.v1", f"{self.account_id}:cash:{self._entry_sequence:08d}",
             event_id, when.astimezone(timezone.utc).isoformat(), self.account_id, "USDT", entry_type,
-            amount, self.cash, instrument_id, order_id=order_id, position_id=position_id, trade_id=trade_id, memo=memo)
+            amount, self.cash, instrument_id, source_signal_id=source_signal_id,
+            order_id=order_id, position_id=position_id, trade_id=trade_id, memo=memo)
         self.journal.append(entry)
         return entry
 
@@ -193,12 +218,14 @@ class PortfolioLedger:
     @_atomic_financial
     def apply_entry_fill(self, *, position_id: str, instrument_id: str, side: Side,
                          fill: ExecutionFill, leverage: Decimal | int | float | str,
-                         when: datetime, event_id: str, order_id: str | None = None) -> LedgerPosition:
+                         when: datetime, event_id: str, order_id: str | None = None,
+                         source_signal_id: str | int | None = None) -> LedgerPosition:
         qty, price, lev, fee = D(fill.quantity), D(fill.price), D(leverage), D(fill.fee)
         slippage = D(fill.slippage)
         if qty <= ZERO or price <= ZERO or lev <= ZERO or fee < ZERO or slippage < ZERO: raise ValueError("fill values must be positive with nonnegative fees and slippage")
         if fill.order_side is not side: raise ValueError("entry fill direction does not match position")
-        fingerprint = ("ENTRY_FILL", position_id, instrument_id, side, qty, price, lev, fee, slippage, when, order_id)
+        fingerprint = ("ENTRY_FILL", position_id, instrument_id, side, qty, price,
+                       lev, fee, slippage, when, order_id, source_signal_id)
         prior = self._events.get(event_id)
         if prior is not None:
             if prior[0] != fingerprint: raise ValueError(f"conflicting replay for event ID {event_id}")
@@ -214,7 +241,8 @@ class PortfolioLedger:
         pos.quantity = new_qty
         pos.total_entry_quantity += qty
         pos.entry_fees_paid += fee
-        self._post("ENTRY_FEE", -fee, when, event_id, instrument_id=instrument_id, position_id=position_id, order_id=order_id)
+        self._post("ENTRY_FEE", -fee, when, event_id, instrument_id=instrument_id,
+                   source_signal_id=source_signal_id, position_id=position_id, order_id=order_id)
         self._events[event_id] = (fingerprint, pos)
         return pos
 
@@ -234,12 +262,48 @@ class PortfolioLedger:
         return result
 
     @_atomic_financial
+    def apply_funding_after_close(self, position_id: str, amount: Decimal | int | float | str,
+                                  when: datetime, event_id: str) -> CashJournalEntry:
+        """Post frozen bar-close funding after an OHLC exit in the same bar.
+
+        Phase 1's elapsed-time approximation charges through the current bar
+        close even when an OHLC stop/target is resolved inside that bar. A
+        concurrent event loop may have to record the open/exit decision first;
+        this method applies that already-determined accrual to a completed
+        position while preserving the original completed-position accounting.
+        """
+        amount = D(amount)
+        fingerprint = ("FUNDING_AFTER_CLOSE", position_id, amount, when)
+        prior = self._events.get(event_id)
+        if prior is not None:
+            if prior[0] != fingerprint:
+                raise ValueError(f"conflicting replay for event ID {event_id}")
+            return prior[1]
+        index = next((i for i, position in enumerate(self.completed_positions)
+                      if position.position_id == position_id), None)
+        if index is None:
+            raise ValueError("completed position not found for post-close funding")
+        completed = self.completed_positions[index]
+        self.completed_positions[index] = CompletedPositionAccounting(
+            completed.position_id, completed.instrument_id, completed.side,
+            completed.quantity_closed, completed.realized_gross_pnl,
+            completed.entry_fees_paid, completed.exit_fees_paid,
+            completed.funding_paid + amount, completed.final_net_pnl + amount,
+        )
+        result = self._post("FUNDING", amount, when, event_id,
+                            instrument_id=completed.instrument_id, position_id=position_id)
+        self._events[event_id] = (fingerprint, result)
+        return result
+
+    @_atomic_financial
     def apply_exit_fill(self, position_id: str, fill: ExecutionFill, when: datetime,
-                        event_id: str, *, order_id: str | None = None, trade_id: str | None = None) -> tuple[Decimal, bool]:
+                        event_id: str, *, order_id: str | None = None, trade_id: str | None = None,
+                        source_signal_id: str | int | None = None) -> tuple[Decimal, bool]:
         qty, price, fee = D(fill.quantity), D(fill.price), D(fill.fee)
         slippage = D(fill.slippage)
         if qty <= ZERO or price <= ZERO or fee < ZERO or slippage < ZERO: raise ValueError("exit fill values are invalid")
-        fingerprint = ("EXIT_FILL", position_id, qty, price, fee, slippage, fill.order_side, when, order_id, trade_id)
+        fingerprint = ("EXIT_FILL", position_id, qty, price, fee, slippage,
+                       fill.order_side, when, order_id, trade_id, source_signal_id)
         prior = self._events.get(event_id)
         if prior is not None:
             if prior[0] != fingerprint: raise ValueError(f"conflicting replay for event ID {event_id}")
@@ -251,8 +315,12 @@ class PortfolioLedger:
         gross = D(pos.side.sign) * qty * (price - pos.average_entry_price)
         pos.quantity -= qty
         pos.realized_gross_pnl += gross
-        self._post("REALIZED_PNL", gross, when, event_id, instrument_id=pos.instrument_id, position_id=position_id, order_id=order_id, trade_id=trade_id)
-        self._post("EXIT_FEE", -fee, when, event_id, instrument_id=pos.instrument_id, position_id=position_id, order_id=order_id, trade_id=trade_id)
+        self._post("REALIZED_PNL", gross, when, event_id, instrument_id=pos.instrument_id,
+                   source_signal_id=source_signal_id, position_id=position_id,
+                   order_id=order_id, trade_id=trade_id)
+        self._post("EXIT_FEE", -fee, when, event_id, instrument_id=pos.instrument_id,
+                   source_signal_id=source_signal_id, position_id=position_id,
+                   order_id=order_id, trade_id=trade_id)
         pos.exit_fees_paid += fee
         closed = pos.quantity == ZERO
         if closed:

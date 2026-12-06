@@ -4,7 +4,7 @@ import json
 import unittest
 from dataclasses import replace
 from unittest.mock import patch
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -184,6 +184,38 @@ class PortfolioLedgerTests(unittest.TestCase):
                 exit_ledger.apply_exit_fill("p", self.fill(110, Side.SHORT, 1), NOW, "exit-fail")
         self.assertEqual(calls, 2)
         self.assertEqual(self._snapshot(exit_ledger), before)
+
+    def test_outer_transaction_rolls_back_multiple_completed_ledger_calls(self):
+        before = self._snapshot(self.ledger)
+        with self.assertRaisesRegex(RuntimeError, "abort event"):
+            with self.ledger.transaction():
+                self.ledger.deposit("10", NOW, "event-deposit")
+                self.ledger.reserve("event-order", "50", marks={})
+                raise RuntimeError("abort event")
+        self.assertEqual(self._snapshot(self.ledger), before)
+
+    def test_funding_posted_after_same_bar_exit_reconciles_completed_position(self):
+        self.ledger.apply_entry_fill(
+            position_id="p-late-funding", instrument_id="BTCUSDT", side=Side.LONG,
+            fill=self.fill(100, Side.LONG, 1), leverage=2, when=NOW,
+            event_id="late-entry",
+        )
+        self.ledger.apply_exit_fill(
+            "p-late-funding", self.fill(110, Side.SHORT, 1), NOW + timedelta(minutes=15),
+            "late-exit",
+        )
+        completed_before = self.ledger.completed_positions[0]
+        funding = self.ledger.apply_funding_after_close(
+            "p-late-funding", "-0.25", NOW + timedelta(minutes=15), "late-funding",
+        )
+        self.assertEqual(funding.amount_usdt, Decimal("-0.25"))
+        completed = self.ledger.completed_positions[0]
+        self.assertEqual(completed.funding_paid, completed_before.funding_paid - Decimal("0.25"))
+        self.assertEqual(completed.final_net_pnl, completed_before.final_net_pnl - Decimal("0.25"))
+        reconciliation = self.ledger.reconcile({})
+        self.assertEqual(reconciliation["cash_delta"], 0)
+        self.assertEqual(reconciliation["equity_delta"], 0)
+        self.assertEqual(reconciliation["completed_position_net_pnl"], completed.final_net_pnl)
 
     def test_slippage_is_validated_and_part_of_entry_and_exit_fingerprints(self):
         entry_fill = self.fill(100, Side.LONG, 1)

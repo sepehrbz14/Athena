@@ -144,3 +144,7 @@ print(sizer.size(equity=10_000, entry_price=60_000, stop_price=59_500, side=Side
 OHLC intrabar simulation is intentionally conservative but cannot reproduce tick-by-tick queue position, order-book depth, exchange matching behavior, outages, partial cancels, liquidation mechanics, or news gaps. Use tick/order-book data and exchange-specific execution tests for any serious evaluation. The default strategies are reference implementations, not an assertion of profitability.
 
 `NEWS_SHOCK` is deliberately a price-based proxy (a move several ATRs wide), not a claim to understand the cause. It disables the included strategies; a true news classifier requires a separately vetted news feed and timestamp-aligned event data.
+
+## Phase 6 concurrent simulator
+
+The shared-account multi-position simulator is implemented in `crypto_bot.portfolio_simulator`. It reuses the canonical execution model and account ledger. See [the Phase 6 implementation record](reports/phase6-concurrent-allocation/implementation.md) for batch ordering, risk limits, accounting, causality, and current boundaries.
