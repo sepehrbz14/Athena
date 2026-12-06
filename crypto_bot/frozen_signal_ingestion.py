@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 import hashlib
 import json
 import math
@@ -136,11 +137,22 @@ def _read_regular_file(path: str | Path, label: str) -> tuple[Path, bytes]:
         raise FrozenSignalInputError(f"cannot read {label}") from exc
 
 
-def _validate_json_schema(value: Mapping[str, Any], schema_path: Path, label: str) -> None:
+@lru_cache(maxsize=8)
+def _schema_validator(schema_path: Path) -> jsonschema.Draft202012Validator:
+    """Compile immutable repository schemas once per process."""
     try:
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
         jsonschema.Draft202012Validator.check_schema(schema)
-        jsonschema.validate(value, schema, format_checker=jsonschema.FormatChecker())
+        return jsonschema.Draft202012Validator(
+            schema, format_checker=jsonschema.FormatChecker(),
+        )
+    except Exception as exc:
+        raise FrozenSignalInputError("repository schema is missing or invalid") from exc
+
+
+def _validate_json_schema(value: Mapping[str, Any], schema_path: Path, label: str) -> None:
+    try:
+        _schema_validator(schema_path).validate(value)
     except Exception as exc:
         raise FrozenSignalInputError(f"{label} does not satisfy its strict versioned schema") from exc
 
