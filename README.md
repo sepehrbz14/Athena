@@ -1,5 +1,21 @@
 # Athena crypto trading research bot
 
+## Shared-account portfolio reports
+
+Run the separate shared-account simulator with an explicit declarative input
+and a new report directory:
+
+```powershell
+python -m crypto_bot.portfolio_cli --input .\portfolio-input.json --output .\reports\portfolio-run-001
+```
+
+The closed input contract is documented in
+`schemas/portfolio_run_input.v1.schema.json`. Unknown fields (including
+`forward_outcomes`) are rejected. The output contains summary metrics, trades,
+orders, fills, positions, account history, cash journal, events, rejections,
+per-instrument metrics, and a hash manifest. Existing output directories are
+never overwritten. Only synthetic fixtures were used to verify this interface.
+
 Athena is a **paper-first** crypto strategy research and backtesting foundation. It deliberately has no exchange credentials or live-order endpoint: a strategy must pass realistic research, independent review, and paper trading before anyone considers connecting capital.
 
 It is not financial advice and it does not claim that a historical edge will persist.
