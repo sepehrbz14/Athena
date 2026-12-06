@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 from dataclasses import FrozenInstanceError
+from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 import unittest
+import re
+from unittest.mock import patch
 
-from crypto_bot.models import Candle, Side
+from crypto_bot.models import Candle, Position, Side
 from crypto_bot.portfolio_simulator import (
     ConcurrentPortfolioSimulator, DecisionProvenance, MarketBar,
-    PortfolioDecision, PortfolioRiskConfig,
+    PortfolioDecision, PortfolioRiskConfig, PortfolioSafetyState,
 )
 
 
@@ -186,6 +189,276 @@ class ConcurrentPortfolioTests(unittest.TestCase):
             config(max_participation_rate=True)
         with self.assertRaises(ValueError):
             config(leverage=True)
+
+    def _funding_breach_replay(self, *, low_liquidity_after=0, gap_at=None,
+                               add_late_decision=False):
+        cfg = config(
+            leverage=10, max_leverage=10,
+            maintenance_margin_rate=.2,
+            funding_rate_per_8h=1.0,
+            max_participation_rate=1.0,
+            max_instrument_notional_usdt=30_000,
+            max_gross_exposure_usdt=30_000,
+            max_entry_risk_usdt=500,
+            max_aggregate_stop_risk_usdt=1_000,
+            minimum_free_collateral_usdt=100,
+            fee_rate=.0005, slippage_bps=5,
+        )
+        bars = []
+        for index in range(9):
+            open_ = 100.0
+            if gap_at == index:
+                open_ = 130.0
+            volume = 1_000_000.0
+            if low_liquidity_after and index == low_liquidity_after:
+                volume = 1.0
+            elif low_liquidity_after and index > low_liquidity_after:
+                volume = 0.0
+            bars.append(bar(
+                "BTCUSDT", index, open_=open_, high=max(100.0, open_),
+                low=min(99.995, open_), close=open_, volume=volume,
+            ))
+        decisions = [decision(
+            "BTCUSDT", 501, side=Side.LONG, budget=500,
+            stop=99.99, target=None,
+        )]
+        if add_late_decision:
+            decisions.append(decision(
+                "ETHUSDT", 502, available_at=bars[6].candle.timestamp,
+                reference=100, stop=90,
+            ))
+            bars.extend(bar("ETHUSDT", i) for i in range(7, 9))
+        return ConcurrentPortfolioSimulator(cfg).run(bars, decisions)
+
+    def test_funding_breach_triggers_partial_canonical_liquidation(self):
+        result = self._funding_breach_replay()
+        fills = [event for event in result.events
+                 if event.event_type == "LIQUIDATION_FILL"]
+        self.assertTrue(fills)
+        self.assertIn("fill_price=", fills[0].detail)
+        self.assertIn("fee=", fills[0].detail)
+        self.assertEqual(result.final_snapshot.safety_state,
+                         PortfolioSafetyState.LIQUIDATED_SOLVENT)
+        self.assertGreater(result.final_snapshot.maintenance_margin_usdt, 0)
+        self.assertGreater(result.final_snapshot.margin_utilization, 0)
+        self.assertTrue(result.final_snapshot.positions)
+        self.assertLess(result.final_snapshot.positions[0].quantity, 300)
+        self.assertTrue(any(event.event_type == "SAFETY_STATE_TRANSITION"
+                            and "to=LIQUIDATION_REQUIRED" in event.detail
+                            for event in result.events))
+        marks = {
+            row.position_id: row.mark_price
+            for row in result.final_snapshot.positions
+        }
+        account = result.ledger.reconcile(marks)
+        self.assertEqual(account["cash_delta"], 0)
+        self.assertEqual(account["equity_delta"], 0)
+
+    def test_multiple_position_liquidation_priority_is_stable(self):
+        cfg = config(
+            leverage=10, max_leverage=10,
+            maintenance_margin_rate=.2, funding_rate_per_8h=1.0,
+            max_participation_rate=1.0,
+            max_instrument_notional_usdt=15_000,
+            max_gross_exposure_usdt=30_000,
+            max_entry_risk_usdt=500, max_aggregate_stop_risk_usdt=1_000,
+        )
+        bars = [bar(symbol, index, high=100, low=99.995)
+                for index in range(9)
+                for symbol in ("ETHUSDT", "BTCUSDT")]
+        decisions = [
+            decision("ETHUSDT", 511, budget=500, stop=99.99),
+            decision("BTCUSDT", 510, budget=500, stop=99.99),
+        ]
+        first = ConcurrentPortfolioSimulator(cfg).run(bars, decisions)
+        second = ConcurrentPortfolioSimulator(cfg).run(
+            list(reversed(bars)), list(reversed(decisions)),
+        )
+        liquidation_fills = [event for event in first.events
+                             if event.event_type == "LIQUIDATION_FILL"]
+        self.assertTrue(liquidation_fills)
+        self.assertEqual(liquidation_fills[0].instrument_id, "BTCUSDT")
+        self.assertEqual(first.deterministic_sha256, second.deterministic_sha256)
+
+    def test_insufficient_liquidity_keeps_liquidation_required_and_blocks_entries(self):
+        result = self._funding_breach_replay(
+            low_liquidity_after=5, add_late_decision=True,
+        )
+        self.assertEqual(result.final_snapshot.safety_state,
+                         PortfolioSafetyState.LIQUIDATION_REQUIRED)
+        self.assertTrue(any(event.event_type == "LIQUIDATION_WAITING_FOR_LIQUIDITY"
+                            for event in result.events))
+        self.assertTrue(any(item.signal_id == 502
+                            and item.reason == "PORTFOLIO_SAFETY_STATE_BLOCKED"
+                            for item in result.rejections))
+        fills = [event for event in result.events
+                 if event.event_type == "LIQUIDATION_FILL"]
+        self.assertTrue(fills)
+        self.assertTrue(all("raw_price=" in event.detail for event in fills))
+
+    def test_liquidation_gap_uses_observed_gap_open_and_slippage(self):
+        cfg = config(
+            leverage=10, max_leverage=10,
+            maintenance_margin_rate=.999,
+            max_participation_rate=1.0,
+            max_instrument_notional_usdt=10_000,
+            max_gross_exposure_usdt=10_000,
+            max_entry_risk_usdt=500,
+            max_aggregate_stop_risk_usdt=1_000,
+        )
+        bars = [bar("BTCUSDT", 0, high=100, low=99.995),
+                bar("BTCUSDT", 1, high=100, low=99.995),
+                bar("BTCUSDT", 2, open_=100.1, high=100.1,
+                    low=99.995, close=100.1)]
+        result = ConcurrentPortfolioSimulator(cfg).run(
+            bars, [decision("BTCUSDT", 509, side=Side.SHORT, budget=500,
+                            stop=100.2, target=None)],
+        )
+        gap_fills = [event for event in result.events
+                     if event.event_type == "LIQUIDATION_FILL"
+                     and event.timestamp == START + timedelta(minutes=15 * 2)]
+        self.assertTrue(gap_fills)
+        raw_price = float(re.search(r"raw_price=([^;]+)", gap_fills[0].detail).group(1))
+        self.assertAlmostEqual(raw_price, 100.1)
+        self.assertIn("slippage=", gap_fills[0].detail)
+
+    def test_safety_snapshot_and_margin_warning_transition_are_read_only(self):
+        cfg = config(leverage=10, max_leverage=10, maintenance_margin_rate=.85,
+                     max_instrument_notional_usdt=10_000,
+                     max_gross_exposure_usdt=10_000, max_entry_risk_usdt=500)
+        result = ConcurrentPortfolioSimulator(cfg).run(
+            [bar("BTCUSDT", i, high=100, low=99.995) for i in range(3)],
+            [decision("BTCUSDT", 91, budget=500, stop=99.99)],
+        )
+        self.assertEqual(result.final_snapshot.safety_state,
+                         PortfolioSafetyState.MARGIN_WARNING)
+        self.assertEqual(result.final_snapshot.positions[0].maintenance_margin_usdt,
+                         result.final_snapshot.maintenance_margin_usdt)
+        with self.assertRaises(FrozenInstanceError):
+            result.final_snapshot.maintenance_margin_usdt = 0
+
+    def test_instrument_maintenance_rate_overrides_default_deterministically(self):
+        cfg = config(
+            leverage=10, max_leverage=10,
+            maintenance_margin_rate=.01,
+            instrument_maintenance_margin_rates=(("BTCUSDT", .7),),
+            max_instrument_notional_usdt=10_000,
+            max_gross_exposure_usdt=10_000,
+            max_entry_risk_usdt=500,
+        )
+        result = ConcurrentPortfolioSimulator(cfg).run(
+            [bar("BTCUSDT", i, high=100, low=99.995) for i in range(3)],
+            [decision("BTCUSDT", 95, budget=500, stop=99.99)],
+        )
+        position = result.final_snapshot.positions[0]
+        self.assertAlmostEqual(result.final_snapshot.maintenance_margin_usdt,
+                               position.notional_usdt * .7)
+        with self.assertRaises(ValueError):
+            config(instrument_maintenance_margin_rates=(
+                ("ETHUSDT", .2), ("BTCUSDT", .3),
+            ))
+
+    def test_explicit_recovery_creates_a_new_account_and_preserves_old_halt(self):
+        cfg = config(
+            leverage=10, max_leverage=10, maintenance_margin_rate=.2,
+            funding_rate_per_8h=100, max_participation_rate=1.0,
+            max_instrument_notional_usdt=30_000, max_gross_exposure_usdt=30_000,
+            max_entry_risk_usdt=500, max_aggregate_stop_risk_usdt=1_000,
+        )
+        simulator = ConcurrentPortfolioSimulator(cfg)
+        bars = [bar("BTCUSDT", i, high=100, low=99.995) for i in range(3)]
+        result = simulator.run(
+            bars,
+            [decision("BTCUSDT", 601, budget=500, stop=99.99),
+             decision("BTCUSDT", 602, available_at=bars[2].candle.timestamp,
+                      reference=100, stop=90)],
+        )
+        self.assertEqual(result.final_snapshot.safety_state,
+                         PortfolioSafetyState.PERMANENTLY_HALTED)
+        self.assertLess(result.final_snapshot.equity_usdt, 0)
+        self.assertTrue(any(event.event_type == "LIQUIDATION_FILL"
+                            for event in result.events))
+        self.assertTrue(any(item.signal_id == 602
+                            and item.reason == "INSOLVENT_ACCOUNT"
+                            for item in result.rejections))
+        with self.assertRaises(AttributeError):
+            simulator.safety_state = PortfolioSafetyState.NORMAL
+        old_cash = simulator.ledger.cash
+        with self.assertRaises(ValueError):
+            simulator.create_recovery_account(
+                new_account_id="recovery", authorization_id=" ",
+            )
+        recovery = simulator.create_recovery_account(
+            new_account_id="recovery-account",
+            authorization_id="operator-approval-2026-12-07",
+            initial_equity_usdt=2_000,
+        )
+        self.assertEqual(recovery.recovery_parent_account_id, simulator.account_id)
+        self.assertEqual(recovery.ledger.cash, 2_000)
+        self.assertEqual(simulator.ledger.cash, old_cash)
+        self.assertEqual(simulator.safety_state, PortfolioSafetyState.PERMANENTLY_HALTED)
+        self.assertEqual(simulator.events[-1].event_type, "RECOVERY_ACCOUNT_CREATED")
+
+    def test_execution_fees_can_make_account_insolvent_and_permanently_halt(self):
+        cfg = config(
+            leverage=10, max_leverage=10, maintenance_margin_rate=.2,
+            fee_rate=.98, max_participation_rate=1.0,
+            max_instrument_notional_usdt=30_000, max_gross_exposure_usdt=30_000,
+            max_entry_risk_usdt=500, max_aggregate_stop_risk_usdt=1_000,
+        )
+        simulator = ConcurrentPortfolioSimulator(cfg)
+        bars = [bar("BTCUSDT", i, high=100, low=99.995) for i in range(3)]
+        result = simulator.run(
+            bars, [decision("BTCUSDT", 701, budget=500, stop=99.99)],
+        )
+        self.assertEqual(result.final_snapshot.safety_state,
+                         PortfolioSafetyState.PERMANENTLY_HALTED)
+        self.assertLess(result.final_snapshot.equity_usdt, 0)
+        self.assertEqual(len(result.trades), 1)
+        self.assertGreater(result.trades[0].exit_fee, 0)
+        self.assertEqual(result.ledger.reconcile({})["cash_delta"], 0)
+
+    def test_failed_liquidation_rolls_back_ledger_and_portfolio_state_atomically(self):
+        cfg = config()
+        simulator = ConcurrentPortfolioSimulator(cfg)
+        candle = bar("BTCUSDT", 0).candle
+        fill = simulator.execution.fill(100, Side.LONG, 1)
+        simulator.ledger.apply_entry_fill(
+            position_id="position-fail", instrument_id="BTCUSDT", side=Side.LONG,
+            fill=fill, leverage=1, when=candle.timestamp, event_id="entry-fail",
+        )
+        position = Position(
+            Side.LONG, 1, fill.price, 90, None, candle.timestamp,
+            "strategy", fill.fee, trade_id=1, signal_id=77, order_id=1,
+        )
+        simulator.positions["position-fail"] = position
+        from crypto_bot.portfolio_simulator import _PositionState
+        simulator.position_state["position-fail"] = _PositionState(
+            "BTCUSDT", "strategy", 77, 90, candle.timestamp, 1, PROVENANCE,
+        )
+        simulator.instrument_position["BTCUSDT"] = "position-fail"
+        simulator.last_marks["BTCUSDT"] = 100
+        ledger_before = deepcopy(simulator.ledger._snapshot_financial_state())
+        quantity_before = simulator.positions["position-fail"].quantity
+        ledger_type = type(simulator.ledger)
+        apply_exit = ledger_type.apply_exit_fill
+
+        def mutate_then_fail(ledger, *args, **kwargs):
+            apply_exit(ledger, *args, **kwargs)
+            raise RuntimeError("synthetic transaction interruption")
+
+        with patch.object(ledger_type, "apply_exit_fill", autospec=True,
+                          side_effect=mutate_then_fail):
+            with self.assertRaisesRegex(RuntimeError, "transaction interruption"):
+                simulator._liquidate_position(
+                    "position-fail", candle, 99, 1, funding_targets=None,
+                    partial_funding_targets=[], detail="synthetic", at_open=False,
+                )
+        self.assertEqual(simulator.positions["position-fail"].quantity, quantity_before)
+        self.assertEqual(simulator.ledger._snapshot_financial_state(), ledger_before)
+        self.assertFalse(simulator.trades)
+        self.assertFalse(simulator.events)
+        self.assertEqual(simulator.instrument_position["BTCUSDT"], "position-fail")
 
     def test_partial_fills_hold_and_release_reservation_on_gap_exit(self):
         cfg = config(max_participation_rate=.1)

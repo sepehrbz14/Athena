@@ -148,3 +148,7 @@ OHLC intrabar simulation is intentionally conservative but cannot reproduce tick
 ## Phase 6 concurrent simulator
 
 The shared-account multi-position simulator is implemented in `crypto_bot.portfolio_simulator`. It reuses the canonical execution model and account ledger. See [the Phase 6 implementation record](reports/phase6-concurrent-allocation/implementation.md) for batch ordering, risk limits, accounting, causality, and current boundaries.
+
+## Phase 7 portfolio safety
+
+Maintenance margin, auditable safety states, and deterministic costed forced liquidation extend the Phase 6 shared account. See [the Phase 7 implementation record](reports/phase7-portfolio-safety/implementation.md) for formulas, priority, lifecycle, and limits.

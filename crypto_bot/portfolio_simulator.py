@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 from contextlib import contextmanager
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
+from enum import Enum
 import hashlib
 import json
 import math
@@ -34,6 +35,16 @@ class DecisionProvenance:
     origin: str
     artifact_sha256: str
     schema_version: str
+
+
+class PortfolioSafetyState(str, Enum):
+    NORMAL = "NORMAL"
+    MARGIN_WARNING = "MARGIN_WARNING"
+    LIQUIDATION_REQUIRED = "LIQUIDATION_REQUIRED"
+    LIQUIDATION_IN_PROGRESS = "LIQUIDATION_IN_PROGRESS"
+    LIQUIDATED_SOLVENT = "LIQUIDATED_SOLVENT"
+    INSOLVENT = "INSOLVENT"
+    PERMANENTLY_HALTED = "PERMANENTLY_HALTED"
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +100,9 @@ class PortfolioRiskConfig:
     minimum_free_collateral_usdt: float = 100.0
     max_aggregate_stop_risk_usdt: float = 500.0
     max_entry_risk_usdt: float = 100.0
+    maintenance_margin_rate: float = 0.005
+    instrument_maintenance_margin_rates: tuple[tuple[str, float], ...] = ()
+    margin_warning_utilization: float = 0.80
     estimated_round_trip_cost_pct: float = 0.002
     minimum_quantity: float = 0.000001
 
@@ -106,6 +120,7 @@ class PortfolioRiskConfig:
         nonnegative = (
             "fee_rate", "slippage_bps", "funding_rate_per_8h",
             "minimum_free_collateral_usdt", "estimated_round_trip_cost_pct",
+            "maintenance_margin_rate",
         )
         for name in nonnegative:
             value = getattr(self, name)
@@ -133,6 +148,29 @@ class PortfolioRiskConfig:
                 or not math.isfinite(self.leverage)
                 or self.leverage <= 0 or self.leverage > self.max_leverage):
             raise ValueError("leverage must be positive and no greater than max_leverage")
+        if (isinstance(self.margin_warning_utilization, bool)
+                or not isinstance(self.margin_warning_utilization, (int, float))
+                or not math.isfinite(self.margin_warning_utilization)
+                or not 0 < self.margin_warning_utilization < 1):
+            raise ValueError("margin_warning_utilization must be in (0, 1)")
+        rates = self.instrument_maintenance_margin_rates
+        if not isinstance(rates, tuple):
+            raise ValueError("instrument maintenance rates must be an immutable tuple")
+        seen_instruments: set[str] = set()
+        for item in rates:
+            if not isinstance(item, tuple) or len(item) != 2:
+                raise ValueError("instrument maintenance rates must be (instrument, rate) pairs")
+            instrument, rate = item
+            if not isinstance(instrument, str) or not instrument or instrument.strip() != instrument:
+                raise ValueError("maintenance-rate instrument must be canonical")
+            if instrument in seen_instruments:
+                raise ValueError("duplicate instrument maintenance rate")
+            if (isinstance(rate, bool) or not isinstance(rate, (int, float))
+                    or not math.isfinite(rate) or not 0 <= rate <= 1):
+                raise ValueError("instrument maintenance rates must be in [0, 1]")
+            seen_instruments.add(instrument)
+        if tuple(sorted(rates, key=lambda row: row[0])) != rates:
+            raise ValueError("instrument maintenance rates must be sorted by instrument")
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,6 +187,8 @@ class PositionSnapshot:
     notional_usdt: float
     stop_risk_usdt: float
     leverage: float | None
+    maintenance_margin_usdt: float
+    risk_contribution_fraction: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -177,6 +217,11 @@ class PortfolioSnapshot:
     reserved_collateral_usdt: float
     gross_exposure_usdt: float
     aggregate_stop_risk_usdt: float
+    maintenance_margin_usdt: float
+    margin_utilization: float | None
+    initial_margin_utilization: float | None
+    safety_state: PortfolioSafetyState
+    liquidation_required: bool
     leverage: float | None
     drawdown_fraction: float
     return_fraction: float
@@ -317,11 +362,20 @@ class ConcurrentPortfolioSimulator:
         self.peak_equity = self.initial_equity
         self.halted = False
         self.halt_reason = ""
+        self._safety_state = PortfolioSafetyState.NORMAL
         self._position_sequence = 0
         self._order_sequence = 0
         self._trade_sequence = 0
         self._closed_trade_by_position: dict[str, int] = {}
+        self._liquidation_usage: dict[tuple[datetime, bool, str], float] = {}
+        self.recovery_parent_account_id: str | None = None
+        self.recovery_authorization_id: str | None = None
         self._last_snapshot_time = datetime(1970, 1, 1, tzinfo=UTC)
+
+    @property
+    def safety_state(self) -> PortfolioSafetyState:
+        """Current immutable safety status; transitions are engine-owned."""
+        return self._safety_state
 
     def snapshot(self, timestamp: datetime | None = None) -> PortfolioSnapshot:
         when = self._utc(timestamp or self._last_snapshot_time, "snapshot timestamp")
@@ -330,8 +384,25 @@ class ConcurrentPortfolioSimulator:
         equity = float(account["equity"])
         gross = self._gross_exposure()
         risk = self._aggregate_risk()
+        maintenance = self._maintenance_requirement()
+        utilization = maintenance / equity if equity > 0 else None
+        maintenance_contributions = {
+            pid: position.quantity * self.last_marks.get(
+                state.instrument_id, position.entry_price,
+            ) * self._maintenance_rate(state.instrument_id)
+            for pid, (position, state) in self._position_items()
+        }
+        stop_risk_contributions = {
+            pid: self._position_risk(position, state.stop_price)
+            for pid, (position, state) in self._position_items()
+        }
+        contribution_total = sum(stop_risk_contributions.values())
         used = float(account["used_margin"])
         free = float(account["free_collateral"])
+        reserved_margin = sum(
+            order.remaining_quantity * order.decision.reference_price
+            / self.config.leverage for order in self.pending.values()
+        )
         positions = tuple(sorted((
             PositionSnapshot(
                 pid, state.instrument_id, state.strategy_id, state.signal_id,
@@ -340,6 +411,9 @@ class ConcurrentPortfolioSimulator:
                 state.stop_price,
                 position.quantity * self.last_marks.get(state.instrument_id, position.entry_price),
                 self._position_risk(position, state.stop_price), state.leverage,
+                maintenance_contributions.get(pid, 0.0),
+                (stop_risk_contributions.get(pid, 0.0) / contribution_total
+                 if contribution_total > 0 else 0.0),
             ) for pid, (position, state) in self._position_items()
         ), key=lambda row: (row.instrument_id, row.strategy_id, *_stable_signal_id(row.signal_id))))
         pending = tuple(sorted((
@@ -353,10 +427,20 @@ class ConcurrentPortfolioSimulator:
         return PortfolioSnapshot(
             timestamp=when, cash_usdt=float(self.ledger.cash), equity_usdt=equity,
             available_collateral_usdt=free, used_margin_usdt=used,
-            reserved_margin_usdt=sum(order.remaining_quantity * order.decision.reference_price
-                                     / self.config.leverage for order in self.pending.values()),
+            reserved_margin_usdt=reserved_margin,
             reserved_collateral_usdt=float(self.ledger.reserved_collateral),
             gross_exposure_usdt=gross, aggregate_stop_risk_usdt=risk,
+            maintenance_margin_usdt=maintenance,
+            margin_utilization=utilization, safety_state=self.safety_state,
+            initial_margin_utilization=(
+                (used + reserved_margin) / equity if equity > 0 else None
+            ),
+            liquidation_required=self.safety_state in {
+                PortfolioSafetyState.LIQUIDATION_REQUIRED,
+                PortfolioSafetyState.LIQUIDATION_IN_PROGRESS,
+                PortfolioSafetyState.INSOLVENT,
+                PortfolioSafetyState.PERMANENTLY_HALTED,
+            },
             leverage=(gross / equity if equity > 0 else None),
             drawdown_fraction=(1 - equity / self.peak_equity if self.peak_equity > 0 else 0.0),
             return_fraction=(equity / self.initial_equity - 1), positions=positions,
@@ -418,7 +502,7 @@ class ConcurrentPortfolioSimulator:
                 self.last_marks[bar.instrument_id] = bar.candle.open
 
             funding_targets: dict[str, tuple[Position, datetime, str]] = {}
-            closed_this_bar: set[str] = set()
+            partial_funding_targets: list[tuple[str, Position, str, int]] = []
             # 1. Opening gaps. Stop has priority, and stop gaps fill at the
             # observed open via the shared execution policy.
             for instrument in sorted(bars_now):
@@ -432,16 +516,26 @@ class ConcurrentPortfolioSimulator:
                     raw_price, reason = request
                     funding_targets[position_id] = (position, bar.timestamp, instrument)
                     self._close_position(position_id, bar, raw_price, reason)
-                    closed_this_bar.add(position_id)
                     self._cancel_instrument_order(instrument, bar.timestamp,
                                                   "position exited at candle open")
 
+            self._update_safety(
+                timestamp, bars_now, bar_index, funding_targets,
+                partial_funding_targets, at_open=True,
+            )
+
             # 2. Existing eligible pending orders execute before the new batch.
             for order in sorted(tuple(self.pending.values()), key=self._pending_priority):
+                if order.order_id not in self.pending:
+                    continue
                 bar_item = bars_now.get(order.decision.instrument_id)
                 if bar_item is not None:
                     self._fill_pending(order, bar_item, bar_index, funding_targets)
-            self._assert_portfolio_invariants(timestamp)
+                    self._assert_portfolio_invariants(timestamp)
+                    self._update_safety(
+                        timestamp, bars_now, bar_index, funding_targets,
+                        partial_funding_targets, at_open=True,
+                    )
 
             # Select every decision available for this timestamp. Delayed
             # decisions wait for the next observed open of their own instrument.
@@ -492,6 +586,10 @@ class ConcurrentPortfolioSimulator:
                     except ValueError as exc:
                         self._reject(decision, timestamp, "INSUFFICIENT_FREE_COLLATERAL", str(exc))
                     self._assert_portfolio_invariants(timestamp)
+                    self._update_safety(
+                        timestamp, bars_now, bar_index, funding_targets,
+                        partial_funding_targets, at_open=True,
+                    )
 
             # 4. Intrabar exits use the canonical stop-first/gap-aware rules.
             for instrument in sorted(bars_now):
@@ -507,7 +605,6 @@ class ConcurrentPortfolioSimulator:
                     raw_price, reason = request
                     funding_targets[position_id] = (position, bar.timestamp, instrument)
                     self._close_position(position_id, bar, raw_price, reason)
-                    closed_this_bar.add(position_id)
                     self._cancel_instrument_order(instrument, bar.timestamp,
                                                   "position exited before pending remainder filled")
 
@@ -522,7 +619,7 @@ class ConcurrentPortfolioSimulator:
                     position = self.positions[position_id]
                     self._accrue_open_funding(position_id, position, bar)
                 for closed_id, (closed_position, opened_time, closed_instrument) in tuple(funding_targets.items()):
-                    if closed_id not in closed_this_bar or closed_id in self.positions:
+                    if closed_id in self.positions:
                         continue
                     if closed_instrument != instrument:
                         continue
@@ -542,6 +639,34 @@ class ConcurrentPortfolioSimulator:
                             prior_trade, funding_paid=closed_position.funding_paid,
                             net_pnl=prior_trade.net_pnl - delta,
                         )
+            for position_id, exited_part, instrument, trade_idx in partial_funding_targets:
+                bar = bars_now.get(instrument)
+                if bar is None:
+                    continue
+                accrual_position = deepcopy(exited_part)
+                delta = self.execution.accrue_funding(accrual_position, bar.candle)
+                event_id = (
+                    f"funding-liquidation:{position_id}:"
+                    f"{bar.candle.timestamp.isoformat()}:{trade_idx}"
+                )
+                with self._engine_transaction():
+                    if position_id in self.ledger.positions:
+                        self.ledger.apply_funding(
+                            position_id, -delta,
+                            bar.candle.timestamp + timedelta(minutes=self.config.candle_minutes),
+                            event_id,
+                        )
+                    else:
+                        self.ledger.apply_funding_after_close(
+                            position_id, -delta,
+                            bar.candle.timestamp + timedelta(minutes=self.config.candle_minutes),
+                            event_id,
+                        )
+                prior_trade = self.trades[trade_idx]
+                self.trades[trade_idx] = replace(
+                    prior_trade, funding_paid=accrual_position.funding_paid,
+                    net_pnl=prior_trade.net_pnl - delta,
+                )
 
             # 6. Close marks and portfolio safety observations.
             for bar in current_bars:
@@ -553,7 +678,10 @@ class ConcurrentPortfolioSimulator:
             equity = float(account["equity"])
             self.peak_equity = max(self.peak_equity, equity)
             self.kill_switch.observe(timestamp, equity)
-            self._update_halt(timestamp, account)
+            self._update_safety(
+                timestamp, bars_now, bar_index, funding_targets,
+                partial_funding_targets, at_open=False,
+            )
             self._last_snapshot_time = timestamp + timedelta(minutes=self.config.candle_minutes)
             end_snapshot = self.snapshot(self._last_snapshot_time)
             self.snapshots.append(end_snapshot)
@@ -671,6 +799,8 @@ class ConcurrentPortfolioSimulator:
             "events_len": len(self.events),
             "trades_len": len(self.trades),
             "closed_trade_by_position": dict(self._closed_trade_by_position),
+            "trade_sequence": self._trade_sequence,
+            "liquidation_usage": dict(self._liquidation_usage),
         }
         try:
             with self.ledger.transaction():
@@ -685,6 +815,8 @@ class ConcurrentPortfolioSimulator:
             del self.events[snapshot["events_len"]:]
             del self.trades[snapshot["trades_len"]:]
             self._closed_trade_by_position = snapshot["closed_trade_by_position"]
+            self._trade_sequence = snapshot["trade_sequence"]
+            self._liquidation_usage = snapshot["liquidation_usage"]
             raise
 
     def _ledger_marks(self) -> dict[str, float]:
@@ -732,8 +864,12 @@ class ConcurrentPortfolioSimulator:
 
         base = snapshot or self.snapshot(bar_item.candle.timestamp)
         equity = base.equity_usdt
-        if not math.isfinite(equity) or equity <= 0 or self.halted:
-            return 0.0, "INSOLVENT_ACCOUNT" if self.halted or equity <= 0 else "INVALID_EQUITY", self.halt_reason or "account equity is nonpositive"
+        if not math.isfinite(equity) or equity <= 0:
+            return 0.0, "INSOLVENT_ACCOUNT", "account equity is nonpositive"
+        if self.safety_state not in {
+            PortfolioSafetyState.NORMAL, PortfolioSafetyState.MARGIN_WARNING,
+        }:
+            return 0.0, "PORTFOLIO_SAFETY_STATE_BLOCKED", self.safety_state.value
         if decision.risk_budget_usdt > self.config.max_entry_risk_usdt:
             return 0.0, "ENTRY_RISK_LIMIT_EXCEEDED", "requested risk budget exceeds configured per-entry maximum"
         # Keep the existing PositionSizer's hard five-percent single-entry cap.
@@ -1034,23 +1170,368 @@ class ConcurrentPortfolioSimulator:
             rejection.signal_id, detail=f"reason={reason};{detail}",
         ))
 
-    def _update_halt(self, timestamp, account):
+    def _maintenance_rate(self, instrument: str) -> float:
+        return dict(self.config.instrument_maintenance_margin_rates).get(
+            instrument, self.config.maintenance_margin_rate,
+        )
+
+    def _maintenance_requirement(self) -> float:
+        return sum(
+            position.quantity * self.last_marks.get(
+                self.position_state[pid].instrument_id, position.entry_price,
+            ) * self._maintenance_rate(self.position_state[pid].instrument_id)
+            for pid, position in self.positions.items()
+        )
+
+    def _transition_safety(self, state: PortfolioSafetyState,
+                           timestamp: datetime, detail: str) -> None:
+        if self.safety_state is state:
+            return
+        prior = self.safety_state
+        self._safety_state = state
+        self.halted = state in {
+            PortfolioSafetyState.INSOLVENT,
+            PortfolioSafetyState.PERMANENTLY_HALTED,
+        }
+        self.halt_reason = detail if self.halted else ""
+        self.events.append(PortfolioEvent(
+            timestamp, "SAFETY_STATE_TRANSITION",
+            detail=f"from={prior.value};to={state.value};{detail}",
+        ))
+
+    def _cancel_all_pending(self, timestamp: datetime, reason: str) -> None:
+        for order in sorted(tuple(self.pending.values()), key=self._pending_priority):
+            self._cancel_order(order, timestamp, reason)
+
+    def _update_safety(self, timestamp, bars_now, bar_index, funding_targets,
+                       partial_funding_targets, *, at_open):
+        """Revalue account safety and deterministically reduce breached exposure."""
+        marks = self._ledger_marks()
+        account = self.ledger.reconcile(marks)
         equity = float(account["equity"])
         free = float(account["free_collateral"])
-        used = float(account["used_margin"])
-        margin_fraction = used / equity if equity > 0 else math.inf
-        if equity <= 0:
-            self.halted = True
-            self.halt_reason = "equity is nonpositive"
-        elif margin_fraction > self.config.max_used_margin_fraction:
-            self.halted = True
-            self.halt_reason = "used margin exceeds configured fraction"
-        elif free < self.config.minimum_free_collateral_usdt:
-            self.halted = True
-            self.halt_reason = "free collateral is below configured minimum"
-        if self.halted:
-            self.events.append(PortfolioEvent(timestamp, "PORTFOLIO_RISK_HALT",
-                                              detail=self.halt_reason))
+        maintenance = self._maintenance_requirement()
+        prior_state = self.safety_state
+        insolvent = equity <= 0
+        initial_margin_utilization = (
+            (float(account["used_margin"]) + self.snapshot(timestamp).reserved_margin_usdt)
+            / equity if equity > 0 else math.inf
+        )
+        initial_margin_breach = (
+            equity > 0
+            and initial_margin_utilization > self.config.max_used_margin_fraction
+        )
+        maintenance_breach = bool(self.positions) and equity <= maintenance
+        collateral_breach = (
+            bool(self.positions)
+            and free < self.config.minimum_free_collateral_usdt
+        )
+        requires_liquidation = (
+            insolvent or initial_margin_breach or maintenance_breach or collateral_breach
+        )
+
+        if prior_state is PortfolioSafetyState.PERMANENTLY_HALTED:
+            return
+        liquidation_states = {
+            PortfolioSafetyState.LIQUIDATION_REQUIRED,
+            PortfolioSafetyState.LIQUIDATION_IN_PROGRESS,
+            PortfolioSafetyState.INSOLVENT,
+        }
+        if requires_liquidation or prior_state in liquidation_states:
+            target = (PortfolioSafetyState.INSOLVENT if insolvent
+                      else PortfolioSafetyState.LIQUIDATION_REQUIRED)
+            reason = ("equity is nonpositive" if insolvent else
+                      "initial margin utilization breached" if initial_margin_breach else
+                      "maintenance margin or collateral requirement breached")
+            self._transition_safety(target, timestamp, reason)
+            self._cancel_all_pending(timestamp, "portfolio liquidation required")
+            if self.positions:
+                self._transition_safety(
+                    PortfolioSafetyState.LIQUIDATION_IN_PROGRESS, timestamp,
+                    "forced liquidation started",
+                )
+                self._liquidate(timestamp, bars_now, bar_index, funding_targets,
+                                partial_funding_targets,
+                                at_open=at_open, insolvent=insolvent)
+                marks = self._ledger_marks()
+                account = self.ledger.reconcile(marks)
+                equity = float(account["equity"])
+                maintenance = self._maintenance_requirement()
+                free = float(account["free_collateral"])
+                still_insolvent = equity <= 0
+                post_initial_utilization = (
+                    (float(account["used_margin"])
+                     + self.snapshot(timestamp).reserved_margin_usdt) / equity
+                    if equity > 0 else math.inf
+                )
+                still_unsafe = (
+                    still_insolvent
+                    or (equity > 0
+                        and post_initial_utilization > self.config.max_used_margin_fraction)
+                    or (bool(self.positions) and equity <= maintenance)
+                    or (bool(self.positions)
+                        and free < self.config.minimum_free_collateral_usdt)
+                )
+                if not still_unsafe:
+                    self._transition_safety(
+                        PortfolioSafetyState.LIQUIDATED_SOLVENT, timestamp,
+                        "liquidation restored maintenance and collateral headroom",
+                    )
+                elif not self.positions and still_insolvent:
+                    self._transition_safety(
+                        PortfolioSafetyState.PERMANENTLY_HALTED, timestamp,
+                        "insolvent account has no remaining positions to liquidate",
+                    )
+                else:
+                    self._transition_safety(
+                        PortfolioSafetyState.INSOLVENT if still_insolvent
+                        else PortfolioSafetyState.LIQUIDATION_REQUIRED,
+                        timestamp, "liquidation did not restore account safety",
+                    )
+            elif insolvent:
+                self._transition_safety(
+                    PortfolioSafetyState.PERMANENTLY_HALTED, timestamp,
+                    "insolvent account has no positions and cannot self-recover",
+                )
+            else:
+                self._transition_safety(
+                    PortfolioSafetyState.LIQUIDATED_SOLVENT, timestamp,
+                    "account is solvent after liquidation",
+                )
+            return
+
+        if prior_state is PortfolioSafetyState.LIQUIDATED_SOLVENT:
+            # A liquidation is a one-way trading halt for this run. Recovery
+            # requires a separately authorized account to preserve history.
+            return
+        utilization = max(maintenance / equity, initial_margin_utilization) if equity > 0 else math.inf
+        if utilization >= self.config.margin_warning_utilization:
+            self._transition_safety(
+                PortfolioSafetyState.MARGIN_WARNING, timestamp,
+                f"maintenance utilization={utilization:.17g}",
+            )
+        else:
+            self._transition_safety(
+                PortfolioSafetyState.NORMAL, timestamp,
+                f"maintenance utilization={utilization:.17g}",
+            )
+
+    def _liquidation_priority(self):
+        return sorted(
+            self.positions,
+            key=lambda pid: (
+                -self.positions[pid].quantity
+                * self.last_marks.get(self.position_state[pid].instrument_id,
+                                      self.positions[pid].entry_price)
+                * self._maintenance_rate(self.position_state[pid].instrument_id),
+                self.position_state[pid].instrument_id,
+                pid,
+            ),
+        )
+
+    def _liquidate(self, timestamp, bars_now, bar_index, funding_targets,
+                   partial_funding_targets, *, at_open: bool,
+                   insolvent: bool) -> None:
+        for position_id in self._liquidation_priority():
+            if position_id not in self.positions:
+                continue
+            state = self.position_state[position_id]
+            bar_item = bars_now.get(state.instrument_id)
+            if bar_item is None:
+                self.events.append(PortfolioEvent(
+                    timestamp, "LIQUIDATION_WAITING_FOR_MARKET",
+                    state.instrument_id, state.signal_id,
+                    detail="no current candle for position",
+                ))
+                continue
+            bar = bar_item.candle
+            if at_open:
+                candles = bar_index[state.instrument_id]
+                index = next(i for i, candle in enumerate(candles)
+                             if candle.timestamp == bar.timestamp)
+                prior_volume, stale = valid_prior_volume(
+                    candles, index, self.config.candle_minutes,
+                )
+                available = self.execution.participation_quantity(prior_volume)
+                raw_price = bar.open
+                volume_detail = f"prior_volume={prior_volume};stale={stale}"
+            else:
+                available = self.execution.participation_quantity(bar.volume or 0.0)
+                raw_price = bar.close
+                volume_detail = f"closed_bar_volume={bar.volume or 0.0}"
+            used_liquidity = self._liquidation_usage.get(
+                (timestamp, at_open, state.instrument_id), 0.0,
+            )
+            available = max(0.0, available - used_liquidity)
+            position = self.positions[position_id]
+            quantity = min(position.quantity, available)
+            if quantity < self.config.minimum_quantity:
+                self.events.append(PortfolioEvent(
+                    timestamp, "LIQUIDATION_WAITING_FOR_LIQUIDITY",
+                    state.instrument_id, state.signal_id,
+                    detail=f"{volume_detail};required={position.quantity:.17g}",
+                ))
+                continue
+            if not insolvent:
+                quantity = self._minimum_safe_liquidation_quantity(
+                    position_id, raw_price, quantity,
+                )
+            if quantity < self.config.minimum_quantity:
+                quantity = min(position.quantity, available)
+            self._liquidate_position(
+                position_id, bar, raw_price, quantity,
+                funding_targets=funding_targets if at_open else None,
+                partial_funding_targets=partial_funding_targets,
+                detail=volume_detail, at_open=at_open,
+            )
+            self._assert_portfolio_invariants(timestamp)
+            account = self.ledger.reconcile(self._ledger_marks())
+            equity = float(account["equity"])
+            initial_utilization = (
+                (float(account["used_margin"]) + float(account["reservations"]))
+                / equity if equity > 0 else math.inf
+            )
+            if (equity > self._maintenance_requirement()
+                    and float(account["free_collateral"])
+                    >= self.config.minimum_free_collateral_usdt
+                    and initial_utilization <= self.config.max_used_margin_fraction):
+                break
+
+    def _minimum_safe_liquidation_quantity(self, position_id, raw_price, maximum):
+        position = self.positions[position_id]
+        state = self.position_state[position_id]
+        marks = self._ledger_marks()
+        account = self.ledger.reconcile(marks)
+        equity = float(account["equity"])
+        mark = marks[position_id]
+        rate = self._maintenance_rate(state.instrument_id)
+
+        def safe(quantity):
+            exit_side = Side.SHORT if position.side is Side.LONG else Side.LONG
+            fill = self.execution.fill(raw_price, exit_side, quantity)
+            unrealized = position.side.sign * quantity * (mark - position.entry_price)
+            realized = position.side.sign * quantity * (fill.price - position.entry_price)
+            projected_equity = equity - unrealized + realized - fill.fee
+            projected_requirement = self._maintenance_requirement() - quantity * mark * rate
+            projected_free = projected_equity - (
+                float(account["used_margin"]) - quantity * mark / self.config.leverage
+            ) - float(account["reservations"])
+            projected_initial_utilization = (
+                (float(account["used_margin"]) - quantity * mark / self.config.leverage)
+                / projected_equity if projected_equity > 0 else math.inf
+            )
+            return (projected_equity > 0
+                    and projected_equity > projected_requirement
+                    and projected_initial_utilization
+                    <= self.config.max_used_margin_fraction
+                    and projected_free >= self.config.minimum_free_collateral_usdt)
+
+        high = min(position.quantity, maximum)
+        if safe(self.config.minimum_quantity):
+            return self.config.minimum_quantity
+        if safe(high):
+            low = 0.0
+            for _ in range(52):
+                mid = (low + high) / 2
+                if safe(mid):
+                    high = mid
+                else:
+                    low = mid
+            return high
+        return maximum
+
+    def _liquidate_position(self, position_id, candle, raw_price, quantity,
+                            *, funding_targets, partial_funding_targets,
+                            detail, at_open):
+        position = self.positions[position_id]
+        state = self.position_state[position_id]
+        old_quantity = position.quantity
+        quantity = min(old_quantity, quantity)
+        fraction = quantity / old_quantity
+        entry_fee = position.entry_fee * fraction
+        funding_paid = position.funding_paid * fraction
+        partial = deepcopy(position)
+        partial.quantity = quantity
+        partial.entry_fee = entry_fee
+        partial.funding_paid = funding_paid
+        trade_sequence = self._trade_sequence + 1
+        partial.trade_id = trade_sequence
+        trade = self.execution.close_position(partial, candle.timestamp,
+                                              raw_price, "liquidation")
+        exit_side = Side.SHORT if position.side is Side.LONG else Side.LONG
+        fill = self.execution.fill(raw_price, exit_side, quantity)
+        closed = quantity >= old_quantity - self.config.minimum_quantity * 0.5
+        with self._engine_transaction():
+            self._trade_sequence = trade_sequence
+            usage_key = (candle.timestamp, at_open, state.instrument_id)
+            self._liquidation_usage[usage_key] = (
+                self._liquidation_usage.get(usage_key, 0.0) + quantity
+            )
+            self.ledger.apply_exit_fill(
+                position_id, fill, candle.timestamp,
+                f"liquidation:{position_id}:{candle.timestamp.isoformat()}:"
+                f"{at_open}:{trade_sequence}:{quantity:.17g}",
+                order_id=f"liquidation-order-{trade_sequence:08d}",
+                trade_id=f"liquidation-trade-{trade_sequence:08d}",
+                source_signal_id=state.signal_id,
+            )
+            self.trades.append(trade)
+            self.events.append(PortfolioEvent(
+                candle.timestamp, "LIQUIDATION_FILL", state.instrument_id,
+                state.signal_id, f"liquidation-order-{trade_sequence:08d}",
+                f"quantity={quantity:.17g};raw_price={raw_price:.17g};"
+                f"fill_price={fill.price:.17g};fee={fill.fee:.17g};"
+                f"slippage={fill.slippage:.17g};{detail}",
+            ))
+            if closed:
+                self.positions.pop(position_id, None)
+                self.position_state.pop(position_id, None)
+                self.instrument_position.pop(state.instrument_id, None)
+                self._closed_trade_by_position[position_id] = len(self.trades) - 1
+                if funding_targets is not None:
+                    funding_targets[position_id] = (
+                        position, candle.timestamp, state.instrument_id,
+                    )
+            else:
+                exited_part = deepcopy(position)
+                exited_part.quantity = quantity
+                exited_part.entry_fee = entry_fee
+                exited_part.funding_paid = funding_paid
+                position.quantity -= quantity
+                position.entry_fee -= entry_fee
+                position.funding_paid -= funding_paid
+                if at_open:
+                    partial_funding_targets.append((
+                        position_id, exited_part, state.instrument_id,
+                        len(self.trades) - 1,
+                    ))
+
+    def create_recovery_account(self, *, new_account_id: str,
+                                authorization_id: str,
+                                initial_equity_usdt: float | None = None):
+        """Create a separately funded account after explicit human authorization."""
+        if self.safety_state is not PortfolioSafetyState.PERMANENTLY_HALTED:
+            raise RuntimeError("recovery is permitted only from PERMANENTLY_HALTED")
+        if not isinstance(authorization_id, str) or not authorization_id.strip():
+            raise ValueError("an explicit nonempty recovery authorization ID is required")
+        if not isinstance(new_account_id, str) or not new_account_id.strip():
+            raise ValueError("recovery must create a separately named account")
+        if new_account_id == self.account_id:
+            raise ValueError("recovery cannot reuse the permanently halted account ID")
+        amount = self.config.initial_equity_usdt if initial_equity_usdt is None else initial_equity_usdt
+        if (isinstance(amount, bool) or not isinstance(amount, (int, float))
+                or not math.isfinite(amount) or amount <= 0):
+            raise ValueError("recovery account equity must be finite and positive")
+        next_config = replace(self.config, initial_equity_usdt=float(amount))
+        self.events.append(PortfolioEvent(
+            self._last_snapshot_time, "RECOVERY_ACCOUNT_CREATED",
+            detail=f"parent_account={self.account_id};new_account={new_account_id};"
+                   f"authorization_id={authorization_id};initial_equity={amount:.17g}",
+        ))
+        child = ConcurrentPortfolioSimulator(next_config, account_id=new_account_id)
+        child.recovery_parent_account_id = self.account_id
+        child.recovery_authorization_id = authorization_id
+        return child
 
     def _assert_portfolio_invariants(self, timestamp):
         marks = self._ledger_marks()
@@ -1118,6 +1599,11 @@ class ConcurrentPortfolioSimulator:
                 "reserved_collateral": snapshot.reserved_collateral_usdt,
                 "gross_exposure": snapshot.gross_exposure_usdt,
                 "aggregate_stop_risk": snapshot.aggregate_stop_risk_usdt,
+                "maintenance_margin": snapshot.maintenance_margin_usdt,
+                "margin_utilization": snapshot.margin_utilization,
+                "initial_margin_utilization": snapshot.initial_margin_utilization,
+                "safety_state": snapshot.safety_state.value,
+                "liquidation_required": snapshot.liquidation_required,
                 "positions": [
                     [row.position_id, row.instrument_id, row.strategy_id, row.signal_id,
                      row.direction, row.quantity, row.average_entry_price, row.mark_price,
