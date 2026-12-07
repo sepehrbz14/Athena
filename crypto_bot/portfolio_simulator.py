@@ -75,6 +75,16 @@ class MarketBar:
     candle: Candle
 
 
+@dataclass(frozen=True, slots=True)
+class MarketDataGap:
+    """Observed discontinuity; missing candles and prices are never inferred."""
+
+    instrument_id: str
+    previous_timestamp: datetime
+    next_timestamp: datetime
+    missing_intervals: int
+
+
 class DecisionProducer(Protocol):
     """Model-neutral producer interface; no future bars are supplied."""
 
@@ -453,6 +463,8 @@ class ConcurrentPortfolioSimulator:
         decisions: Sequence[PortfolioDecision] = (),
         *,
         producer: DecisionProducer | None = None,
+        market_gaps: Sequence[MarketDataGap] = (),
+        unavailable_decision_ids: frozenset[str] = frozenset(),
     ) -> PortfolioSimulationResult:
         """Run synthetic or authorized input bars; no file access is performed.
 
@@ -486,16 +498,70 @@ class ConcurrentPortfolioSimulator:
         bar_index: dict[str, list[Candle]] = {}
         for bar in ordered_bars:
             bar_index.setdefault(bar.instrument_id, []).append(bar.candle)
-        decisions_waiting = [decision for decision in all_decisions if decision not in invalid_decisions]
+        decisions_waiting = [
+            decision for decision in all_decisions
+            if decision not in invalid_decisions
+            and decision.decision_id not in unavailable_decision_ids
+        ]
+        for decision in all_decisions:
+            if decision.decision_id in unavailable_decision_ids:
+                self._reject(
+                    decision, self._utc(decision.available_at, "available_at"),
+                    "NO_EXECUTION_CANDLE",
+                    "the exact next-candle open is absent at a recorded market-data discontinuity",
+                )
         for decision in invalid_decisions:
             self._reject(decision, datetime(1970, 1, 1, tzinfo=UTC),
                          "INVALID_TIMESTAMP", "decision availability timestamp is invalid")
         last_candle_close: dict[str, datetime] = {}
 
+        gaps_by_time: dict[datetime, list[MarketDataGap]] = {}
+        available_bar_keys = {
+            (bar.instrument_id, bar.candle.timestamp.astimezone(UTC))
+            for bar in ordered_bars
+        }
+        for gap in market_gaps:
+            if not isinstance(gap, MarketDataGap):
+                raise ValueError("market_gaps must contain MarketDataGap records")
+            previous = self._utc(gap.previous_timestamp, "gap previous timestamp")
+            following = self._utc(gap.next_timestamp, "gap next timestamp")
+            elapsed = following - previous
+            if (gap.instrument_id not in bar_index
+                    or (gap.instrument_id, previous) not in available_bar_keys
+                    or (gap.instrument_id, following) not in available_bar_keys
+                    or elapsed.total_seconds() % (self.config.candle_minutes * 60)
+                    or elapsed <= timedelta(minutes=self.config.candle_minutes)
+                    or gap.missing_intervals != int(
+                        elapsed.total_seconds() // (self.config.candle_minutes * 60) - 1
+                    )):
+                raise ValueError("market gap does not match the observed candle timeline")
+            gaps_by_time.setdefault(following, []).append(gap)
+        for gap_list in gaps_by_time.values():
+            gap_list.sort(key=lambda item: item.instrument_id)
+
         for timestamp in sorted(bars_by_time):
             current_bars = tuple(sorted(bars_by_time[timestamp], key=lambda item: item.instrument_id))
             bars_now = {bar.instrument_id: bar for bar in current_bars}
             self._last_snapshot_time = timestamp
+            # Continuation is permitted only for a flat account, checked before
+            # any observed post-gap open can affect account state.
+            for gap in gaps_by_time.get(timestamp, ()):
+                if (self.positions or self.pending or self.ledger.positions
+                        or self.ledger.reserved_collateral != 0):
+                    raise ValueError(
+                        "gap-aware replay rejected: account has positions, orders, or reservations "
+                        f"at {gap.next_timestamp.isoformat()}"
+                    )
+                self.events.append(PortfolioEvent(
+                    timestamp, "MARKET_DATA_GAP", gap.instrument_id,
+                    detail=(
+                        f"policy=flat-account-continuation.v1;"
+                        f"previous_observed={gap.previous_timestamp.isoformat()};"
+                        f"next_observed={gap.next_timestamp.isoformat()};"
+                        f"missing_intervals={gap.missing_intervals};"
+                        "account_flat=true;synthetic_candles=0"
+                    ),
+                ))
             # At the opening, re-mark existing positions using only this
             # instrument's observed open and other instruments' last known mark.
             for bar in current_bars:

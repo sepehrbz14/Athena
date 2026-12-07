@@ -24,10 +24,14 @@ python -m crypto_bot.portfolio_paper_replay --signals .\signals.csv --metadata .
 ```
 
 The command verifies all committed input bytes through the frozen signal
-ingestion boundary, requires exact source-close/next-open timing, rejects any
-per-instrument candle gap, and publishes through the same immutable Phase 8
-report writer. It is an offline full-span replay with a fresh independent
-ledger; it does not resume a prior or halted account and has no exchange path.
+ingestion boundary, requires exact source-close/next-open timing, and publishes
+through the same immutable Phase 8 report writer. Strict continuity remains the
+default. An explicit `--market-gap-policy flat-account-continuation.v1` mode is
+implemented for synthetic verification but is marked proposed and is not
+authorized for historical use; it continues only if the shared account is flat
+at every discontinuity. It is an offline full-span replay with a fresh
+independent ledger; it does not resume a prior or halted account and has no
+exchange path.
 
 Athena is a **paper-first** crypto strategy research and backtesting foundation. It deliberately has no exchange credentials or live-order endpoint: a strategy must pass realistic research, independent review, and paper trading before anyone considers connecting capital.
 

@@ -13,7 +13,9 @@ from unittest.mock import patch
 from crypto_bot.models import Candle, Side
 from crypto_bot.portfolio_cli import PortfolioCliError
 from crypto_bot.portfolio_paper_replay import (
+    MarketGapPolicy,
     PaperReplayError,
+    _gap_signal_evidence,
     replay_frozen_signal_files,
     run_portfolio_paper_replay,
     validate_replay_inputs,
@@ -158,6 +160,114 @@ class PortfolioPaperReplayTests(unittest.TestCase):
             validate_replay_inputs(good_bars, [decision("BTCUSDT", 1, reference=99)])
         with self.assertRaisesRegex(PaperReplayError, "duplicate signal identity"):
             validate_replay_inputs(good_bars, good_decisions * 2)
+
+    def test_gap_aware_flat_account_continues_same_ledger_and_records_gap(self):
+        bars = [bar("BTCUSDT", index) for index in (0, 1, 98, 99, 100)]
+        decisions = [decision(
+            "BTCUSDT", 7, available_at=START + timedelta(minutes=99 * 15),
+        )]
+        one = run_portfolio_paper_replay(
+            bars, decisions, output_path=self.root / "gap-aware-one",
+            config=config(), gap_policy=MarketGapPolicy.FLAT_ACCOUNT_CONTINUATION_V1,
+        )
+        two = run_portfolio_paper_replay(
+            list(reversed(bars)), decisions,
+            output_path=self.root / "gap-aware-two", config=config(),
+            gap_policy=MarketGapPolicy.FLAT_ACCOUNT_CONTINUATION_V1,
+        )
+        gap_events = [event for event in one.simulation.events
+                      if event.event_type == "MARKET_DATA_GAP"]
+        self.assertEqual(len(gap_events), 1)
+        self.assertEqual(gap_events[0].timestamp, bars[2].candle.timestamp)
+        self.assertIn("missing_intervals=96", gap_events[0].detail)
+        self.assertIn("synthetic_candles=0", gap_events[0].detail)
+        self.assertTrue(any(event.event_type == "ENTRY_FILL" and event.signal_id == 7
+                            for event in one.simulation.events))
+        marks = {position.position_id: position.mark_price
+                 for position in one.simulation.final_snapshot.positions}
+        self.assertEqual(one.simulation.ledger.reconcile(marks)["cash_delta"], 0)
+        self.assertEqual(one.simulation.deterministic_sha256,
+                         two.simulation.deterministic_sha256)
+        self.assertEqual(one.replay_sha256, two.replay_sha256)
+        manifest = json.loads((one.report_path / "manifest.json").read_text())
+        self.assertEqual(
+            manifest["replay"]["market_gap_policy"],
+            MarketGapPolicy.FLAT_ACCOUNT_CONTINUATION_V1.value,
+        )
+        self.assertEqual(
+            manifest["replay"]["market_gap_policy_status"],
+            "PROPOSED_NOT_AUTHORIZED_FOR_HISTORICAL_USE",
+        )
+        timeline = [json.loads(line) for line in
+                    (one.report_path / "replay_event_history.jsonl").read_text().splitlines()]
+        recorded = [row for row in timeline if row["event_type"] == "MARKET_DATA_GAP"]
+        self.assertEqual(len(recorded), 1)
+        self.assertEqual(recorded[0]["timestamp"], bars[2].candle.timestamp.isoformat())
+
+    def test_gap_signal_audit_uses_hash_pinned_readiness_without_outcomes(self):
+        path = self.root / "gap-evidence.csv"
+        with path.open("w", encoding="utf-8", newline="") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(("signal_id", "timestamp", "available_at", "gap_id",
+                             "ensemble_selected", "feature_readiness", "regime_allowed",
+                             "forward_outcomes"))
+            writer.writerow((1, "2025-01-01T00:00:00Z", "2025-01-01T00:15:00Z", 1,
+                             "true", json.dumps({"atr": True, "regime_known": True}),
+                             "true", "not-json"))
+            writer.writerow((2, "2025-01-01T00:00:00Z", "2025-01-01T00:15:00Z", 1,
+                             "false", json.dumps({"atr": False, "regime_known": False}),
+                             "false", "not-json"))
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        evidence = _gap_signal_evidence(path, digest)
+        self.assertEqual(evidence["gap_tagged_rows"], 2)
+        self.assertEqual(evidence["ensemble_selected_gap_rows"], 1)
+        self.assertEqual(evidence["selected_gap_rows_feature_ready"], 1)
+        self.assertEqual(evidence["selected_gap_rows_regime_allowed"], 1)
+        self.assertEqual(evidence["selected_gap_signal_records"][0]["signal_id"], 1)
+        self.assertEqual(evidence["selected_gap_signal_records"][0]["gap_id"], 1)
+        self.assertFalse(evidence["stale_volume_after_gap_field_present"])
+        self.assertFalse(evidence["forward_outcomes_accessed"])
+        with self.assertRaisesRegex(PaperReplayError, "changed after frozen input admission"):
+            _gap_signal_evidence(path, "0" * 64)
+
+    def test_gap_aware_rejects_open_position_before_gap_without_publishing(self):
+        bars = [bar("BTCUSDT", index) for index in (0, 1, 2, 5, 6)]
+        output = self.root / "open-position-gap"
+        with self.assertRaisesRegex(ValueError, "account has positions, orders, or reservations"):
+            run_portfolio_paper_replay(
+                bars, [decision("BTCUSDT", 2)], output_path=output,
+                config=config(), gap_policy=MarketGapPolicy.FLAT_ACCOUNT_CONTINUATION_V1,
+            )
+        self.assertFalse(output.exists())
+
+    def test_gap_aware_rejects_outstanding_order_at_gap(self):
+        # The order is reserved at index 1 and the next observed open is after
+        # the gap, so it has not had an execution opportunity before the gap.
+        bars = [bar("BTCUSDT", index) for index in (0, 1, 5, 6)]
+        output = self.root / "pending-order-gap"
+        with self.assertRaisesRegex(ValueError, "account has positions, orders, or reservations"):
+            run_portfolio_paper_replay(
+                bars, [decision("BTCUSDT", 3)], output_path=output,
+                config=config(), gap_policy=MarketGapPolicy.FLAT_ACCOUNT_CONTINUATION_V1,
+            )
+        self.assertFalse(output.exists())
+
+    def test_signal_with_missing_open_inside_gap_is_recorded_as_rejected_not_delayed(self):
+        bars = [bar("BTCUSDT", index) for index in (0, 1, 5, 6)]
+        missing_open_decision = decision(
+            "BTCUSDT", 4, available_at=START + timedelta(minutes=30),
+        )
+        outcome = run_portfolio_paper_replay(
+            bars, [missing_open_decision], output_path=self.root / "gap-signal",
+            config=config(), gap_policy=MarketGapPolicy.FLAT_ACCOUNT_CONTINUATION_V1,
+        )
+        rejection = next(row for row in outcome.simulation.rejections
+                         if row.signal_id == 4)
+        self.assertEqual(rejection.reason, "NO_EXECUTION_CANDLE")
+        self.assertIn("exact next-candle open is absent", rejection.detail)
+        self.assertFalse(any(event.event_type == "ENTRY_RESERVED"
+                             and event.signal_id == 4
+                             for event in outcome.simulation.events))
 
     def test_signal_availability_cannot_be_shifted_or_run_before_source_close(self):
         bars = [bar("BTCUSDT", index) for index in range(3)]

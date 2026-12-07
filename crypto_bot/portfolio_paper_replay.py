@@ -8,12 +8,15 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import asdict, dataclass
+import csv
 from datetime import datetime, timedelta, timezone
 import hashlib
+import io
 import json
 import math
 from pathlib import Path
 import sys
+from enum import Enum
 from typing import Any, Mapping, Sequence
 
 from .frozen_signal_ingestion import (
@@ -33,6 +36,7 @@ from .portfolio_cli import (
 from .portfolio_simulator import (
     ConcurrentPortfolioSimulator,
     DecisionProvenance,
+    MarketDataGap,
     MarketBar,
     PortfolioDecision,
     PortfolioRiskConfig,
@@ -42,6 +46,16 @@ from .portfolio_simulator import (
 
 UTC = timezone.utc
 REPLAY_SCHEMA = "athena.shared_account_paper_replay.v1"
+
+
+class MarketGapPolicy(str, Enum):
+    """Versioned replay continuity choices; strict remains the default."""
+
+    STRICT_CONTINUITY_V1 = "strict-continuity.v1"
+    FLAT_ACCOUNT_CONTINUATION_V1 = "flat-account-continuation.v1"
+
+
+GAP_AWARE_POLICY_STATUS = "PROPOSED_NOT_AUTHORIZED_FOR_HISTORICAL_USE"
 
 
 class PaperReplayError(ValueError):
@@ -73,6 +87,7 @@ def _typed_id(value: int | str) -> tuple[str, int | str]:
 def validate_replay_inputs(
     bars: Sequence[MarketBar], decisions: Sequence[PortfolioDecision], *,
     interval_minutes: int = 15, reference_tolerance_abs: float = 1e-8,
+    gap_policy: MarketGapPolicy = MarketGapPolicy.STRICT_CONTINUITY_V1,
 ) -> tuple[tuple[MarketBar, ...], tuple[PortfolioDecision, ...]]:
     """Fail closed on gaps, duplicate events, and unavailable signal timing."""
     if (isinstance(interval_minutes, bool) or not isinstance(interval_minutes, int)
@@ -85,6 +100,10 @@ def validate_replay_inputs(
         raise PaperReplayError("reference tolerance must be finite and nonnegative")
     if not bars:
         raise PaperReplayError("market event stream is empty")
+    try:
+        gap_policy = MarketGapPolicy(gap_policy)
+    except (TypeError, ValueError) as exc:
+        raise PaperReplayError("unknown market-gap policy") from exc
 
     ordered = []
     identities: set[tuple[str, datetime]] = set()
@@ -127,15 +146,25 @@ def validate_replay_inputs(
         instrument_bars.sort(key=lambda item: item.candle.timestamp)
         for prior, current in zip(instrument_bars, instrument_bars[1:]):
             if current.candle.timestamp - prior.candle.timestamp != delta:
-                raise PaperReplayError(
-                    f"market-data gap for {instrument}: "
-                    f"{prior.candle.timestamp.isoformat()} -> {current.candle.timestamp.isoformat()}"
-                )
+                if gap_policy is MarketGapPolicy.STRICT_CONTINUITY_V1:
+                    raise PaperReplayError(
+                        f"market-data gap for {instrument}: "
+                        f"{prior.candle.timestamp.isoformat()} -> {current.candle.timestamp.isoformat()}"
+                    )
         for item in instrument_bars:
             bars_at[(instrument, item.candle.timestamp)] = item.candle
 
     seen_decisions: set[tuple[str, tuple[str, int | str]]] = set()
     ordered_decisions = []
+    gap_windows = [
+        (instrument, prior.candle.timestamp, current.candle.timestamp)
+        for instrument, instrument_bars in by_instrument.items()
+        for prior, current in zip(
+            sorted(instrument_bars, key=lambda item: item.candle.timestamp),
+            sorted(instrument_bars, key=lambda item: item.candle.timestamp)[1:],
+        )
+        if current.candle.timestamp - prior.candle.timestamp != delta
+    ]
     for decision in decisions:
         if not isinstance(decision, PortfolioDecision):
             raise PaperReplayError("decisions must be canonical PortfolioDecision records")
@@ -159,7 +188,16 @@ def validate_replay_inputs(
         if source is None:
             raise PaperReplayError("signal has no exact completed source candle")
         if execution is None:
-            raise PaperReplayError("signal has no exact next-candle execution opportunity")
+            is_gap_unavailable = (
+                gap_policy is MarketGapPolicy.FLAT_ACCOUNT_CONTINUATION_V1
+                and any(
+                    gap_instrument == instrument
+                    and previous < available < following
+                    for gap_instrument, previous, following in gap_windows
+                )
+            )
+            if not is_gap_unavailable:
+                raise PaperReplayError("signal has no exact next-candle execution opportunity")
         for label, value in (("confidence", decision.confidence),
                              ("risk budget", decision.risk_budget_usdt),
                              ("reference price", decision.reference_price),
@@ -209,6 +247,95 @@ def validate_replay_inputs(
         *_typed_id(item.signal_id),
     ))
     return tuple(ordered), tuple(ordered_decisions)
+
+
+def _market_gaps(bars: Sequence[MarketBar], interval_minutes: int) -> tuple[MarketDataGap, ...]:
+    """Describe only observed timestamp discontinuities, never filling them."""
+    delta = timedelta(minutes=interval_minutes)
+    by_instrument: dict[str, list[MarketBar]] = {}
+    for item in bars:
+        by_instrument.setdefault(item.instrument_id, []).append(item)
+    gaps: list[MarketDataGap] = []
+    for instrument in sorted(by_instrument):
+        rows = sorted(by_instrument[instrument], key=lambda item: item.candle.timestamp)
+        for previous, following in zip(rows, rows[1:]):
+            elapsed = following.candle.timestamp - previous.candle.timestamp
+            if elapsed > delta:
+                intervals = elapsed.total_seconds() / delta.total_seconds()
+                if not intervals.is_integer():
+                    raise PaperReplayError("market-data gap is not an integer number of intervals")
+                gaps.append(MarketDataGap(
+                    instrument, previous.candle.timestamp, following.candle.timestamp,
+                    int(intervals) - 1,
+                ))
+    return tuple(sorted(gaps, key=lambda gap: (gap.next_timestamp, gap.instrument_id)))
+
+
+def _gap_signal_evidence(signal_path: str | Path, expected_sha256: str) -> dict[str, Any]:
+    """Summarize gap tags from the exact admitted signal bytes, without outcomes."""
+    try:
+        raw = Path(signal_path).read_bytes()
+    except OSError as exc:
+        raise PaperReplayError("cannot reread hash-pinned signal bytes for gap audit") from exc
+    if hashlib.sha256(raw).hexdigest() != expected_sha256:
+        raise PaperReplayError("signal bytes changed after frozen input admission")
+    try:
+        reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig", errors="strict")))
+        fields = set(reader.fieldnames or ())
+        required = {
+            "signal_id", "timestamp", "available_at", "gap_id", "ensemble_selected",
+            "feature_readiness", "regime_allowed",
+        }
+        if not required.issubset(fields):
+            raise PaperReplayError("gap-aware replay requires the captured gap/readiness evidence columns")
+        tagged = selected = selected_feature_ready = selected_regime_allowed = 0
+        gap_ids: set[str] = set()
+        selected_records: list[dict[str, Any]] = []
+        for row in reader:
+            raw_gap = (row.get("gap_id") or "").strip()
+            if not raw_gap:
+                continue
+            try:
+                if int(raw_gap) <= 0:
+                    raise ValueError
+            except ValueError as exc:
+                raise PaperReplayError("captured gap_id must be a positive integer") from exc
+            tagged += 1
+            gap_ids.add(raw_gap)
+            if row.get("ensemble_selected") not in {"true", "True"}:
+                continue
+            selected += 1
+            readiness = json.loads(row["feature_readiness"])
+            if not isinstance(readiness, dict):
+                raise PaperReplayError("captured feature_readiness is not an object")
+            if all(value is True for key, value in readiness.items() if key != "regime_known"):
+                selected_feature_ready += 1
+            if row.get("regime_allowed") in {"true", "True"}:
+                selected_regime_allowed += 1
+            selected_records.append({
+                "signal_id": int(row["signal_id"]),
+                "gap_id": int(raw_gap),
+                "timestamp": row["timestamp"],
+                "available_at": row["available_at"],
+                "feature_readiness": readiness,
+                "regime_allowed": row["regime_allowed"] in {"true", "True"},
+            })
+    except (UnicodeError, csv.Error, json.JSONDecodeError, TypeError, KeyError) as exc:
+        raise PaperReplayError("captured gap/readiness evidence is malformed") from exc
+    return {
+        "source_signal_sha256": expected_sha256,
+        "gap_tagged_rows": tagged,
+        "ensemble_selected_gap_rows": selected,
+        "selected_gap_rows_feature_ready": selected_feature_ready,
+        "selected_gap_rows_regime_allowed": selected_regime_allowed,
+        "gap_ids": sorted(gap_ids),
+        "selected_gap_signal_records": sorted(
+            selected_records, key=lambda record: (record["available_at"], record["signal_id"]),
+        ),
+        "stale_volume_after_gap_field_present": "stale_volume_after_gap" in fields,
+        "eligibility_policy": "existing_ensemble_selected_capture;canonical_execution_checks_prior_volume",
+        "forward_outcomes_accessed": False,
+    }
 
 
 def _decision_record(decision: PortfolioDecision) -> dict[str, Any]:
@@ -304,12 +431,30 @@ def run_portfolio_paper_replay(
     replay_context: Mapping[str, Any] | None = None,
     input_name: str = "canonical_replay_events",
     reference_tolerance_abs: float = 1e-8,
+    gap_policy: MarketGapPolicy = MarketGapPolicy.STRICT_CONTINUITY_V1,
     _configuration_sha_override: str | None = None,
 ) -> PaperReplayOutcome:
     """Run an explicit canonical event stream and publish one immutable report."""
     bars, decisions = validate_replay_inputs(
         bars, decisions, interval_minutes=interval_minutes,
         reference_tolerance_abs=reference_tolerance_abs,
+        gap_policy=gap_policy,
+    )
+    gap_policy = MarketGapPolicy(gap_policy)
+    gaps = (_market_gaps(bars, interval_minutes)
+            if gap_policy is MarketGapPolicy.FLAT_ACCOUNT_CONTINUATION_V1 else ())
+    bar_keys = {
+        (bar.instrument_id, bar.candle.timestamp.astimezone(UTC)) for bar in bars
+    }
+    unavailable_decision_ids = frozenset(
+        decision.decision_id for decision in decisions
+        if (decision.instrument_id, _utc(decision.available_at, "signal available_at")) not in bar_keys
+        and any(
+            gap.instrument_id == decision.instrument_id
+            and gap.previous_timestamp < _utc(decision.available_at, "signal available_at")
+            < gap.next_timestamp
+            for gap in gaps
+        )
     )
     config = config or PortfolioRiskConfig(candle_minutes=interval_minutes)
     if config.candle_minutes != interval_minutes:
@@ -324,18 +469,29 @@ def run_portfolio_paper_replay(
         except ValueError as exc:
             raise PaperReplayError("every replay input identity must have a SHA-256 digest") from exc
     config_object = asdict(config)
-    config_sha = _configuration_sha_override or hashlib.sha256(
-        _canonical_json(config_object),
-    ).hexdigest()
+    if _configuration_sha_override is not None:
+        config_sha = _configuration_sha_override
+    elif gap_policy is MarketGapPolicy.FLAT_ACCOUNT_CONTINUATION_V1:
+        config_sha = hashlib.sha256(_canonical_json({
+            "portfolio": config_object,
+            "market_gap_policy": gap_policy.value,
+        })).hexdigest()
+    else:
+        # Preserve the historical strict-policy config digest exactly.
+        config_sha = hashlib.sha256(_canonical_json(config_object)).hexdigest()
     source_commit, source_dirty, source_hashes = _source_revision(
         Path(__file__).resolve().parent.parent,
     )
-    simulation = ConcurrentPortfolioSimulator(config).run(bars, decisions)
+    simulation = ConcurrentPortfolioSimulator(config).run(
+        bars, decisions, market_gaps=gaps,
+        unavailable_decision_ids=unavailable_decision_ids,
+    )
     replay_sha = hashlib.sha256(_canonical_json({
         "schema_version": REPLAY_SCHEMA,
         "input_digest": input_digest,
         "input_hashes": source_input_hashes,
         "configuration_sha256": config_sha,
+        "market_gap_policy": gap_policy.value,
         "simulation_sha256": simulation.deterministic_sha256,
     })).hexdigest()
     timeline = _timeline_bytes(bars, decisions, simulation, interval_minutes)
@@ -360,7 +516,21 @@ def run_portfolio_paper_replay(
             ],
             "simulator_timestamp_convention": "simulator lifecycle timestamps retain candle-open labels; exact intrabar timestamps are not inferred from OHLC",
             "signal_execution_rule": "available_at must equal source candle close and an exact next-candle open; no fallback or delayed execution",
-            "market_gap_policy": "reject any missing interval within each instrument stream",
+            "market_gap_policy": gap_policy.value,
+            "market_gap_policy_status": (
+                GAP_AWARE_POLICY_STATUS
+                if gap_policy is MarketGapPolicy.FLAT_ACCOUNT_CONTINUATION_V1
+                else "FROZEN_STRICT_DEFAULT"
+            ),
+            "market_gap_count": len(gaps),
+            "market_gaps": [
+                {
+                    "instrument_id": gap.instrument_id,
+                    "previous_observed_timestamp": gap.previous_timestamp.isoformat(),
+                    "next_observed_timestamp": gap.next_timestamp.isoformat(),
+                    "missing_intervals": gap.missing_intervals,
+                } for gap in gaps
+            ],
             "failure_policy": "no complete report is published; inspect and remove only the run-specific hidden staging directory before retry",
             "account_lifecycle": "one standalone full-span run with a fresh ledger; no resume, append, or implicit recovery of prior halted accounts",
             "paper_only": True,
@@ -387,6 +557,7 @@ def replay_frozen_signal_files(
     risk_budget_usdt: float | None = None,
     ingestion_config: FrozenSignalIngestionConfig | None = None,
     configuration_file_sha256: str | None = None,
+    gap_policy: MarketGapPolicy = MarketGapPolicy.STRICT_CONTINUITY_V1,
 ) -> PaperReplayOutcome:
     """Verify and replay the committed signal/candle byte streams read-only."""
     ingestion = ingest_frozen_signals(
@@ -416,6 +587,7 @@ def replay_frozen_signal_files(
     config_record = {
         "portfolio": asdict(config), "risk_budget_usdt": float(budget),
         "configuration_file_sha256": configuration_file_sha256,
+        "market_gap_policy": MarketGapPolicy(gap_policy).value,
     }
     config_sha = hashlib.sha256(_canonical_json(config_record)).hexdigest()
     context = {
@@ -426,6 +598,10 @@ def replay_frozen_signal_files(
         "raw_signal_row_count": ingestion.manifest["total_raw_rows"],
         "excluded_nonselected_count": ingestion.manifest["excluded_nonselected_rows"],
     }
+    if MarketGapPolicy(gap_policy) is MarketGapPolicy.FLAT_ACCOUNT_CONTINUATION_V1:
+        context["gap_signal_evidence"] = _gap_signal_evidence(
+            signal_csv_path, ingestion.manifest["inputs"]["signals"]["sha256"],
+        )
     # Keep the effective per-decision risk budget in the configuration digest.
     outcome = run_portfolio_paper_replay(
         bars, decisions, output_path=output_path, config=config,
@@ -433,6 +609,7 @@ def replay_frozen_signal_files(
         replay_context=context, input_name="verified_frozen_signal_capture",
         reference_tolerance_abs=(ingestion_config or FrozenSignalIngestionConfig()).reference_price_tolerance_abs,
         _configuration_sha_override=config_sha,
+        gap_policy=gap_policy,
     )
     return outcome
 
@@ -473,6 +650,13 @@ def main(argv: list[str] | None = None) -> int:
                         help="optional strict JSON PortfolioRiskConfig object")
     parser.add_argument("--risk-budget-usdt", type=float,
                         help="per-signal requested risk budget (defaults to config max_entry_risk_usdt)")
+    parser.add_argument(
+        "--market-gap-policy",
+        choices=[policy.value for policy in MarketGapPolicy],
+        default=MarketGapPolicy.STRICT_CONTINUITY_V1.value,
+        help=("continuity policy; flat-account-continuation.v1 is proposed and "
+              "not authorized for historical use"),
+    )
     args = parser.parse_args(argv)
     try:
         config, config_file_sha = _config_from_file(args.config)
@@ -482,6 +666,7 @@ def main(argv: list[str] | None = None) -> int:
             output_path=args.output, config=config,
             risk_budget_usdt=args.risk_budget_usdt,
             configuration_file_sha256=config_file_sha,
+            gap_policy=MarketGapPolicy(args.market_gap_policy),
         )
     except (PaperReplayError, FrozenSignalInputError, PortfolioCliError,
             ValueError, OSError, AssertionError) as exc:
