@@ -16,11 +16,18 @@ orders, fills, positions, account history, cash journal, events, rejections,
 per-instrument metrics, and a hash manifest. Existing output directories are
 never overwritten. Only synthetic fixtures were used to verify this interface.
 
-For a hash-verified replay of already-produced selected signals through the
-shared-account engine, use:
+The frozen-file replay is fail-closed behind the dated evaluation-readiness
+gate. A readiness check never executes a replay; it emits JSON and Markdown
+evidence only. It requires the original authenticated manifest, signed
+custodian/protocol-owner/independent-verifier/M3/M4/run-authorization records,
+the trust bundle outside the repository, and a trust-bundle SHA-256 pinned by
+the restricted launcher. See
+`reports/phase9_evaluation_infrastructure_readiness_2026-12-08/readiness_procedure.md`.
+
+The replay command requires those gate artifacts explicitly:
 
 ```powershell
-python -m crypto_bot.portfolio_paper_replay --signals .\signals.csv --metadata .\metadata.json --candles .\candles.csv --input-manifest .\input_manifest.json --output .\reports\paper-replay-001
+python -m crypto_bot.portfolio_paper_replay --signals .\signals.csv --metadata .\metadata.json --candles .\candles.csv --input-manifest .\input_manifest.json --readiness-request "X:\evaluation-gate\request.json" --gate-evidence "X:\evaluation-gate\signed-evidence.json" --trust-bundle "X:\evaluation-gate\trust-bundle.json" --output .\reports\paper-replay-001
 ```
 
 The command verifies all committed input bytes through the frozen signal
@@ -32,6 +39,13 @@ authorized for historical use; it continues only if the shared account is flat
 at every discontinuity. It is an offline full-span replay with a fresh
 independent ledger; it does not resume a prior or halted account and has no
 exchange path.
+
+The readiness gate is not evaluation authorization by itself. Its current
+NO-GO result blocks replay because the original authenticated input manifest,
+protocol-owner gap-policy decision, independently verified Linux VM evidence,
+M3 readiness attestation, M4 authorization/prerequisite evidence, and exact
+one-run authorization are not available. No historical replay is run by the
+readiness command.
 
 Athena is a **paper-first** crypto strategy research and backtesting foundation. It deliberately has no exchange credentials or live-order endpoint: a strategy must pass realistic research, independent review, and paper trading before anyone considers connecting capital.
 
@@ -55,7 +69,9 @@ It is not financial advice and it does not claim that a historical edge will per
 
 ## Install and test
 
-Python 3.10+ is sufficient; the core intentionally has no third-party runtime dependencies.
+Python 3.10+ is supported. Install the declared runtime dependencies (including
+`jsonschema` and `cryptography`) before using frozen-input or readiness-gate
+interfaces.
 
 ```powershell
 python -m unittest discover -s tests -v

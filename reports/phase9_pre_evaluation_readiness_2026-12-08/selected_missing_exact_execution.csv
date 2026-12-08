@@ -1,0 +1,1 @@
+signal_id,timestamp,available_at,gap_id,ensemble_selected,gap_before_signal,post_gap,source_candle_present,available_at_matches_candle_close,exact_next_execution_candle_present,feature_readiness,regime_allowed,admission_status,admission_reason

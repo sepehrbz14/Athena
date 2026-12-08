@@ -1,0 +1,11 @@
+{
+  "assessment_date": "2026-12-08",
+  "files": {
+    "preflight_request_no_go.json": "752a7507f2c25d28c7ab6ebab1e111485dece24819c2b350e928c31bb8803682",
+    "readiness_procedure.md": "eabbe246af2fbe3c52a47403bf9956bb915a93de4720c022c8f48e46403377fd",
+    "readiness_report.md": "530f7c1fd289d133f3bc152c8fbac6dfc6137266d5de3e1b3851573dbc9e4b28",
+    "readiness_run_001/readiness.json": "5686059dc51d9e19544b465c30e1f09fd3c8439719d092b59d06ce8952afbf39",
+    "readiness_run_001/readiness.md": "5ed510d00e0e7c3217f4818af497f7aede36846f40236b413009a51960e8153f"
+  },
+  "schema_version": "athena.readiness-package-checksums.v1"
+}

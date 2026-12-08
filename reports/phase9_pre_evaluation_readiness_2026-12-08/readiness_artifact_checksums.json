@@ -1,0 +1,65 @@
+{
+  "assessment_date": "2026-12-08",
+  "branch": "codex/phase9-gap-aware-replay",
+  "diagnostic_method": "Read exact frozen source bytes; verify expected hashes; parse candle timestamps with crypto_bot.frozen_signal_ingestion._parse_candles; validate selected rows with _parse_signals; count gap IDs, availability, and exact next-candle membership; do not use forward outcomes or execute a portfolio replay.",
+  "inputs": {
+    "combined.csv": {
+      "bytes": 13647229,
+      "path": "tests\\tests\\combined.csv",
+      "sha256": "5a9a149c5e35cd543280ca432daacf05fe3842ff063358df3d386e8140e1cf3d"
+    },
+    "phase5_clean_checkout_verification": {
+      "bytes": 19167,
+      "path": "reports\\phase5_final_hardening_2026-11-18\\clean_checkout_verification_d256a18.json",
+      "sha256": "7285e4cd076e905624ef22990955fa5e2e62c26cd7c51294e2d8c45c04615755"
+    },
+    "phase5_run_manifest": {
+      "bytes": 22518,
+      "path": "reports\\phase5_strategy_diagnostics_2026-11-18\\run_20261118T120809Z\\manifest.json",
+      "sha256": "c737b7ff0765ee714e7531b83947370c280f9420c084f1a82e34ec596c29e6e5"
+    },
+    "signal_capture_metadata": {
+      "bytes": 600,
+      "path": "reports\\independent_signal_research_gap_parity_2026-11-05\\run_metadata.json",
+      "sha256": "49beadbdb4cca781c20f37c5d8e651d4eebb3e5da429be3b1d7e2e6ef7a1a6cc"
+    },
+    "signals.csv": {
+      "bytes": 74635393,
+      "path": "reports\\independent_signal_research_gap_parity_2026-11-05\\signals.csv",
+      "sha256": "0135f4f2329303662ffcb8d63a4d8aa954cde77cfb65accc51c815de5d9fc6f7"
+    }
+  },
+  "outputs": {
+    "gap_impact_summary.json": {
+      "bytes": 2431,
+      "sha256": "a314504b59db1b501ade6b38ad7663e170bb56c3ffe3b30116576ab08044cd7e"
+    },
+    "gap_tagged_signals.csv": {
+      "bytes": 1654516,
+      "sha256": "cdb3a70aef617790a6ef815864ac49bd5415237ae90e59aa87920a286c79be6e"
+    },
+    "readiness_report.md": {
+      "bytes": 16796,
+      "sha256": "aa4cd86a66720b125de9b1c85e24e09c9578641b12d9fc036ec4ef742120d39c"
+    },
+    "selected_missing_exact_execution.csv": {
+      "bytes": 244,
+      "sha256": "b8d25f91fd1c68e32da26e8214dea048e143b9999ca5fb67c1e37100e8e1f307"
+    },
+    "selected_other_admission_rejections.csv": {
+      "bytes": 244,
+      "sha256": "b8d25f91fd1c68e32da26e8214dea048e143b9999ca5fb67c1e37100e8e1f307"
+    },
+    "selected_post_gap_valid_execution.csv": {
+      "bytes": 841669,
+      "sha256": "b66c7e42c0dd75af47725e30d6eb84472885938770ccaaf701c55876156e19d6"
+    },
+    "selected_timing_ambiguities.csv": {
+      "bytes": 244,
+      "sha256": "b8d25f91fd1c68e32da26e8214dea048e143b9999ca5fb67c1e37100e8e1f307"
+    }
+  },
+  "purpose": "Checksums for this readiness report and its derived diagnostic lists; this is not and does not replace the frozen signal input manifest.",
+  "record_type": "athena.phase9_pre_evaluation_readiness_artifact_checksums.v1",
+  "source_commit": "6378ff4d65e61f9a4d1115c531b2107406944e7b"
+}

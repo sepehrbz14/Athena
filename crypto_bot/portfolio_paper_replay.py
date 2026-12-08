@@ -14,6 +14,7 @@ import hashlib
 import io
 import json
 import math
+import os
 from pathlib import Path
 import sys
 from enum import Enum
@@ -553,19 +554,49 @@ def run_portfolio_paper_replay(
 def replay_frozen_signal_files(
     *, signal_csv_path: str | Path, metadata_path: str | Path,
     candle_csv_path: str | Path, input_manifest_path: str | Path,
-    output_path: str | Path, config: PortfolioRiskConfig | None = None,
+    output_path: str | Path, readiness_request_path: str | Path,
+    gate_evidence_path: str | Path, trust_bundle_path: str | Path,
+    config: PortfolioRiskConfig | None = None,
     risk_budget_usdt: float | None = None,
     ingestion_config: FrozenSignalIngestionConfig | None = None,
     configuration_file_sha256: str | None = None,
     gap_policy: MarketGapPolicy = MarketGapPolicy.STRICT_CONTINUITY_V1,
 ) -> PaperReplayOutcome:
-    """Verify and replay the committed signal/candle byte streams read-only."""
-    ingestion = ingest_frozen_signals(
-        signal_csv_path=signal_csv_path, metadata_path=metadata_path,
-        candle_csv_path=candle_csv_path, input_manifest_path=input_manifest_path,
-        config=ingestion_config,
+    """Verify fail-closed governance gates, then replay exact committed inputs.
+
+    The readiness request and six signed authority records are checked before
+    frozen signal admission or portfolio execution. A readiness check alone
+    never starts a replay.
+    """
+    from .evaluation_readiness import (
+        TRUST_HASH_ENV, _json_no_duplicates,
+        check_readiness, load_external_trust_bundle,
     )
-    interval = int(ingestion.manifest["candle_interval_minutes"])
+    request_path = Path(readiness_request_path).expanduser().absolute()
+    evidence_path = Path(gate_evidence_path).expanduser().absolute()
+    if request_path.is_symlink() or not request_path.is_file():
+        raise PaperReplayError("signed readiness request is missing or unsafe")
+    if evidence_path.is_symlink() or not evidence_path.is_file():
+        raise PaperReplayError("signed readiness evidence is missing or unsafe")
+    try:
+        request_bytes = request_path.read_bytes()
+        request = _json_no_duplicates(request_bytes, "readiness request")
+        trust_bytes = load_external_trust_bundle(
+            trust_bundle_path, Path(__file__).resolve().parents[1],
+        )
+    except (OSError, ValueError) as exc:
+        raise PaperReplayError(f"cannot load trusted evaluation gate evidence: {exc}") from exc
+    # Determine the frozen interval from the original manifest solely to create
+    # the exact effective configuration digest used in the signed request.
+    try:
+        manifest_path = Path(input_manifest_path).expanduser().absolute()
+        if manifest_path.is_symlink() or not manifest_path.is_file():
+            raise OSError("original input manifest is missing, non-regular, or a symlink")
+        manifest_bytes = manifest_path.read_bytes()
+        input_manifest = _json_no_duplicates(manifest_bytes, "original input manifest")
+        interval = int(input_manifest["candle_interval_minutes"])
+    except Exception as exc:
+        raise PaperReplayError("original frozen input manifest is unavailable or malformed") from exc
     config = config or PortfolioRiskConfig(candle_minutes=interval)
     if config.candle_minutes != interval:
         raise PaperReplayError("portfolio candle_minutes must match frozen input manifest")
@@ -573,6 +604,43 @@ def replay_frozen_signal_files(
     if (isinstance(budget, bool) or not isinstance(budget, (int, float))
             or not math.isfinite(budget) or budget <= 0):
         raise PaperReplayError("risk_budget_usdt must be finite and positive")
+    config_record = {
+        "portfolio": asdict(config), "risk_budget_usdt": float(budget),
+        "configuration_file_sha256": configuration_file_sha256,
+        "market_gap_policy": MarketGapPolicy(gap_policy).value,
+    }
+    config_sha = hashlib.sha256(_canonical_json(config_record)).hexdigest()
+    path_binding = {
+        "signals_path": signal_csv_path, "metadata_path": metadata_path,
+        "candles_path": candle_csv_path, "input_manifest_path": input_manifest_path,
+        "output_path": output_path,
+    }
+    for field, actual in path_binding.items():
+        if Path(request.get(field, "")).expanduser().absolute() != Path(actual).expanduser().absolute():
+            raise PaperReplayError(f"readiness request {field} does not match replay invocation")
+    normalized_config_record = _json_no_duplicates(
+        _canonical_json(config_record), "effective replay configuration",
+    )
+    if (request.get("configuration_record") != normalized_config_record
+            or request.get("configuration_sha256") != config_sha
+            or request.get("gap_policy") != MarketGapPolicy(gap_policy).value):
+        raise PaperReplayError("readiness request configuration/policy does not match replay invocation")
+    try:
+        result = check_readiness(
+            request_bytes=request_bytes, evidence_bytes=evidence_path.read_bytes(),
+            trust_bundle_bytes=trust_bytes,
+            expected_trust_bundle_sha256=os.environ.get(TRUST_HASH_ENV),
+            repo_root=Path(__file__).resolve().parents[1],
+        )
+    except Exception as exc:
+        raise PaperReplayError(f"evaluation readiness verification failed closed: {exc}") from exc
+    if result.status != "READY":
+        raise PaperReplayError("evaluation readiness is NO_GO: " + ",".join(result.blockers))
+    ingestion = ingest_frozen_signals(
+        signal_csv_path=signal_csv_path, metadata_path=metadata_path,
+        candle_csv_path=candle_csv_path, input_manifest_path=input_manifest_path,
+        config=ingestion_config,
+    )
     decisions = tuple(decision_from_frozen_signal(
         signal, risk_budget_usdt=float(budget),
     ) for signal in ingestion.signals)
@@ -582,6 +650,9 @@ def replay_frozen_signal_files(
         name: record["sha256"] for name, record in ingestion.manifest["inputs"].items()
     }
     input_hashes["input_manifest_sha256"] = ingestion.manifest["input_manifest_sha256"]
+    input_hashes["readiness_request_sha256"] = hashlib.sha256(request_bytes).hexdigest()
+    input_hashes["readiness_evidence_sha256"] = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
+    input_hashes["trust_bundle_sha256"] = hashlib.sha256(trust_bytes).hexdigest()
     if configuration_file_sha256 is not None:
         input_hashes["configuration_file_sha256"] = configuration_file_sha256
     config_record = {
@@ -597,6 +668,7 @@ def replay_frozen_signal_files(
         "selected_signal_count": len(ingestion.signals),
         "raw_signal_row_count": ingestion.manifest["total_raw_rows"],
         "excluded_nonselected_count": ingestion.manifest["excluded_nonselected_rows"],
+        "evaluation_readiness": result.as_dict(),
     }
     if MarketGapPolicy(gap_policy) is MarketGapPolicy.FLAT_ACCOUNT_CONTINUATION_V1:
         context["gap_signal_evidence"] = _gap_signal_evidence(
@@ -645,6 +717,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--metadata", required=True, type=Path)
     parser.add_argument("--candles", required=True, type=Path)
     parser.add_argument("--input-manifest", required=True, type=Path)
+    parser.add_argument("--readiness-request", required=True, type=Path)
+    parser.add_argument("--gate-evidence", required=True, type=Path)
+    parser.add_argument("--trust-bundle", required=True, type=Path,
+                        help="external trust bundle pinned by ATHENA_EVALUATION_GATE_TRUST_BUNDLE_SHA256")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--config", type=Path,
                         help="optional strict JSON PortfolioRiskConfig object")
@@ -664,6 +740,9 @@ def main(argv: list[str] | None = None) -> int:
             signal_csv_path=args.signals, metadata_path=args.metadata,
             candle_csv_path=args.candles, input_manifest_path=args.input_manifest,
             output_path=args.output, config=config,
+            readiness_request_path=args.readiness_request,
+            gate_evidence_path=args.gate_evidence,
+            trust_bundle_path=args.trust_bundle,
             risk_budget_usdt=args.risk_budget_usdt,
             configuration_file_sha256=config_file_sha,
             gap_policy=MarketGapPolicy(args.market_gap_policy),

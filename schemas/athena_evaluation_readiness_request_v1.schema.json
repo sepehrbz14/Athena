@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athena.invalid/schemas/athena_evaluation_readiness_request_v1.schema.json",
+  "title": "Athena historical evaluation readiness request v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "evaluation_id", "scope", "source_commit", "gap_policy", "signals_path", "metadata_path", "candles_path", "input_manifest_path", "configuration_record", "configuration_sha256", "gap_impact_report_path", "gap_impact_report_sha256", "isolation_evidence_path", "m3_readiness_artifact_path", "m4_qualification_report_path", "output_path"],
+  "properties": {
+    "schema_version": {"const": "athena.evaluation-readiness-request.v1"},
+    "evaluation_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,95}$"},
+    "scope": {"const": "PHASE9_HISTORICAL_PORTFOLIO"},
+    "source_commit": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+    "gap_policy": {"enum": ["strict-continuity.v1", "flat-account-continuation.v1"]},
+    "signals_path": {"type": "string", "minLength": 1},
+    "metadata_path": {"type": "string", "minLength": 1},
+    "candles_path": {"type": "string", "minLength": 1},
+    "input_manifest_path": {"type": "string", "minLength": 1},
+    "configuration_record": {"type": "object", "additionalProperties": false, "required": ["portfolio", "risk_budget_usdt", "configuration_file_sha256", "market_gap_policy"], "properties": {"portfolio": {"type": "object"}, "risk_budget_usdt": {"type": "number", "exclusiveMinimum": 0}, "configuration_file_sha256": {"type": ["string", "null"], "pattern": "^[a-f0-9]{64}$"}, "market_gap_policy": {"enum": ["strict-continuity.v1", "flat-account-continuation.v1"]}}},
+    "configuration_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "gap_impact_report_path": {"type": "string", "minLength": 1},
+    "gap_impact_report_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "isolation_evidence_path": {"type": "string", "minLength": 1},
+    "m3_readiness_artifact_path": {"type": "string", "minLength": 1},
+    "m4_qualification_report_path": {"type": "string", "minLength": 1},
+    "output_path": {"type": "string", "minLength": 1}
+  }
+}

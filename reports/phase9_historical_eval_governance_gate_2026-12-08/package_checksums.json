@@ -1,0 +1,23 @@
+{
+  "assessment_date": "2026-12-08",
+  "files": {
+    "frozen_input_provenance_package.md": {
+      "bytes": 3849,
+      "sha256": "6d0140cb55bfec6f0b025b3646a3dab88e954f644cda40998c3a6345ee8566fc"
+    },
+    "gap_policy_protocol_owner_decision.md": {
+      "bytes": 2979,
+      "sha256": "f214e61698fc866cb9175ac639018fa6571e18fb963a2ca8952f258ce4af257d"
+    },
+    "gate_report.md": {
+      "bytes": 7485,
+      "sha256": "715f1b3d34980775f9fdfb928f82efb2942e0e528df5718a92f2b9e131d3f246"
+    },
+    "restricted_linux_vm_evidence_status.md": {
+      "bytes": 2733,
+      "sha256": "a383b059d75fee92cd74fcff7bf52c00e05125e7d7c9db15e6c8856051921053"
+    }
+  },
+  "purpose": "Checksums for governance evidence documents only; not a frozen input manifest or approval record.",
+  "record_type": "athena.phase9_historical_eval_governance_package_checksums.v1"
+}

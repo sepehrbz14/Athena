@@ -1,0 +1,61 @@
+{
+  "as_of_date": "2026-12-08",
+  "counts": {
+    "candle_rows": 232608,
+    "canonical_selected_parser_accepted": 28757,
+    "canonical_selected_parser_issue_rows": 0,
+    "gap_tagged_signals": 7897,
+    "nonselected_signals": 22535,
+    "raw_signal_rows": 51292,
+    "selected_after_discontinuity": 4315,
+    "selected_before_discontinuity": 24442,
+    "selected_exact_next_execution_candle_missing": 0,
+    "selected_gap_tagged_signals": 4315,
+    "selected_other_admission_rejections": 0,
+    "selected_post_gap_valid_execution": 4315,
+    "selected_signals": 28757,
+    "selected_timing_ambiguities": 0,
+    "signal_timestamps_inside_missing_interval": 0,
+    "unselected_gap_tagged_signals": 3582
+  },
+  "discontinuities": [
+    {
+      "missing_15m_intervals": 96,
+      "next_observed": "2025-08-15T00:00:00Z",
+      "previous_observed": "2025-08-13T23:45:00Z"
+    }
+  ],
+  "note": "Diagnostic parsed the exact frozen rows and called the canonical Phase 4 selected-signal parser. forward_outcomes was excluded from output and never used.",
+  "schema": "athena.phase9_pre_evaluation_readiness.v1",
+  "selected_gap_records": {
+    "all_feature_ready": true,
+    "all_regime_allowed": true
+  },
+  "source_files": {
+    "combined.csv": {
+      "bytes": 13647229,
+      "path": "tests\\tests\\combined.csv",
+      "sha256": "5a9a149c5e35cd543280ca432daacf05fe3842ff063358df3d386e8140e1cf3d"
+    },
+    "phase5_clean_checkout_verification": {
+      "bytes": 19167,
+      "path": "reports\\phase5_final_hardening_2026-11-18\\clean_checkout_verification_d256a18.json",
+      "sha256": "7285e4cd076e905624ef22990955fa5e2e62c26cd7c51294e2d8c45c04615755"
+    },
+    "phase5_run_manifest": {
+      "bytes": 22518,
+      "path": "reports\\phase5_strategy_diagnostics_2026-11-18\\run_20261118T120809Z\\manifest.json",
+      "sha256": "c737b7ff0765ee714e7531b83947370c280f9420c084f1a82e34ec596c29e6e5"
+    },
+    "signal_capture_metadata": {
+      "bytes": 600,
+      "path": "reports\\independent_signal_research_gap_parity_2026-11-05\\run_metadata.json",
+      "sha256": "49beadbdb4cca781c20f37c5d8e651d4eebb3e5da429be3b1d7e2e6ef7a1a6cc"
+    },
+    "signals.csv": {
+      "bytes": 74635393,
+      "path": "reports\\independent_signal_research_gap_parity_2026-11-05\\signals.csv",
+      "sha256": "0135f4f2329303662ffcb8d63a4d8aa954cde77cfb65accc51c815de5d9fc6f7"
+    }
+  }
+}

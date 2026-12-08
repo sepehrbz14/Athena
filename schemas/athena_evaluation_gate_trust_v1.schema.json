@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athena.invalid/schemas/athena_evaluation_gate_trust_v1.schema.json",
+  "title": "Athena externally pinned evaluation gate trust bundle v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "bundle_id", "roles"],
+  "properties": {
+    "schema_version": {"const": "athena.evaluation-gate-trust-bundle.v1"},
+    "bundle_id": {"type": "string", "minLength": 1},
+    "roles": {
+      "type": "object", "additionalProperties": false,
+      "required": ["manifest_custodian", "protocol_owner", "independent_verifier", "m3_attestor", "m4_attestor", "evaluation_authorizer"],
+      "properties": {
+        "manifest_custodian": {"$ref": "#/$defs/key"},
+        "protocol_owner": {"$ref": "#/$defs/key"},
+        "independent_verifier": {"$ref": "#/$defs/key"},
+        "m3_attestor": {"$ref": "#/$defs/key"},
+        "m4_attestor": {"$ref": "#/$defs/key"},
+        "evaluation_authorizer": {"$ref": "#/$defs/key"}
+      }
+    }
+  },
+  "$defs": {"key": {"type": "object", "additionalProperties": false, "required": ["key_id", "public_key_base64"], "properties": {"key_id": {"type": "string", "minLength": 1}, "public_key_base64": {"type": "string", "pattern": "^[A-Za-z0-9+/]+={0,2}$"}}}}
+}

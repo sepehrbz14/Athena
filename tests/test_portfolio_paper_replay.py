@@ -5,6 +5,7 @@ import csv
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -373,26 +374,58 @@ class PortfolioPaperReplayTests(unittest.TestCase):
             "signals_sha256": sha(signal_path), "metadata_sha256": sha(metadata_path),
             "candles_sha256": sha(candle_path),
         }), encoding="utf-8")
+        from evaluation_readiness_fixtures import write_signed_gate
+        from crypto_bot import evaluation_readiness
+        output_path = self.root / "frozen-replay"
+        gate = write_signed_gate(
+            self.root, signal_path=signal_path, metadata_path=metadata_path,
+            candles_path=candle_path, input_manifest_path=manifest_path,
+            output_path=output_path,
+        )
         originals = {path: path.read_bytes() for path in
                      (signal_path, metadata_path, candle_path, manifest_path)}
-        outcome = replay_frozen_signal_files(
-            signal_csv_path=signal_path, metadata_path=metadata_path,
-            candle_csv_path=candle_path, input_manifest_path=manifest_path,
-            output_path=self.root / "frozen-replay",
-        )
+        with (patch.dict(os.environ, {
+                 evaluation_readiness.TRUST_HASH_ENV: gate["trust_hash"],
+                 "ATHENA_RESTRICTED_VM_VERIFIED": "1",
+                 "ATHENA_RESTRICTED_VM_IMAGE_DIGEST": "sha256:" + "1" * 64,
+                 "ATHENA_RESTRICTED_VM_INSTANCE_ID": "synthetic-vm-01",
+             }),
+             patch.object(evaluation_readiness, "_source_state",
+                          return_value=(gate["request"]["source_commit"], False)),
+             patch.object(evaluation_readiness.sys, "platform", "linux"),
+             patch.object(evaluation_readiness, "FROZEN_INPUT_HASHES", {
+                 "signals": sha(signal_path), "metadata": sha(metadata_path),
+                 "candles": sha(candle_path),
+             })):
+            outcome = replay_frozen_signal_files(
+                signal_csv_path=signal_path, metadata_path=metadata_path,
+                candle_csv_path=candle_path, input_manifest_path=manifest_path,
+                output_path=output_path,
+                readiness_request_path=gate["request_path"],
+                gate_evidence_path=gate["evidence_path"], trust_bundle_path=gate["trust_path"],
+            )
         self.assertEqual(len(outcome.simulation.trades), 0)
         self.assertEqual(originals, {path: path.read_bytes() for path in originals})
         manifest = json.loads((outcome.report_path / "manifest.json").read_text())
         self.assertEqual(manifest["replay"]["context"]["selected_signal_count"], 1)
+        self.assertEqual(manifest["replay"]["context"]["evaluation_readiness"]["status"], "READY")
         self.assertEqual(manifest["replay"]["context"]["ingestion_manifest"]["inputs"]["signals"]["sha256"], sha(signal_path))
-        signal_path.write_text("damaged after commitment", encoding="utf-8")
         failed_output = self.root / "hash-mismatch"
-        from crypto_bot.frozen_signal_ingestion import FrozenSignalInputError
-        with self.assertRaises(FrozenSignalInputError):
+        failed_gate = write_signed_gate(
+            self.root, signal_path=signal_path, metadata_path=metadata_path,
+            candles_path=candle_path, input_manifest_path=manifest_path,
+            output_path=failed_output,
+        )
+        signal_path.write_text("damaged after commitment", encoding="utf-8")
+        with patch.dict(os.environ, {evaluation_readiness.TRUST_HASH_ENV: failed_gate["trust_hash"]}), \
+             self.assertRaises(PaperReplayError):
             replay_frozen_signal_files(
                 signal_csv_path=signal_path, metadata_path=metadata_path,
                 candle_csv_path=candle_path, input_manifest_path=manifest_path,
                 output_path=failed_output,
+                readiness_request_path=failed_gate["request_path"],
+                gate_evidence_path=failed_gate["evidence_path"],
+                trust_bundle_path=failed_gate["trust_path"],
             )
         self.assertFalse(failed_output.exists())
 
