@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -420,6 +421,21 @@ class PortfolioPaperReplayTests(unittest.TestCase):
         self.assertEqual(report["replay"]["context"]["selected_signal_count"], 1)
         for name, digest in report["files_sha256"].items():
             self.assertEqual(hashlib.sha256((outcome.report_path / name).read_bytes()).hexdigest(), digest)
+        artifact_dir = os.environ.get("ATHENA_SYNTHETIC_ACCEPTANCE_ARTIFACT_DIR")
+        if artifact_dir:
+            artifact_root = Path(artifact_dir)
+            artifact_root.mkdir(parents=True, exist_ok=True)
+            input_dir = artifact_root / "synthetic_inputs"
+            input_dir.mkdir()
+            for source in (signal_path, metadata_path, candle_path, manifest_path):
+                shutil.copyfile(source, input_dir / source.name)
+            shutil.copytree(outcome.report_path, artifact_root / "completed_trade_report")
+            (artifact_root / "SYNTHETIC_ONLY.txt").write_text(
+                "Synthetic acceptance artifacts only. Ephemeral signing keys, trust bundles, "
+                "attestations, and authorization ledgers are intentionally excluded. "
+                "No real infrastructure or governance approval is represented.\n",
+                encoding="utf-8",
+            )
 
     def test_frozen_input_integration_verifies_hashes_and_preserves_source_bytes(self):
         signal_path = self.root / "signals.csv"

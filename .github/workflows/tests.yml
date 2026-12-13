@@ -27,7 +27,14 @@ jobs:
         run: New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'athena-ci-temp') | Out-Null
       - name: Run complete regression suite
         env:
+          ATHENA_SYNTHETIC_ACCEPTANCE_ARTIFACT_DIR: ${{ runner.temp }}/synthetic-acceptance-artifacts
           TEMP: ${{ runner.temp }}/athena-ci-temp
           TMP: ${{ runner.temp }}/athena-ci-temp
           TMPDIR: ${{ runner.temp }}/athena-ci-temp
         run: python -m unittest discover -s tests -v
+      - name: Publish synthetic acceptance artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-acceptance-${{ matrix.os }}
+          path: ${{ runner.temp }}/synthetic-acceptance-artifacts
+          if-no-files-found: error
