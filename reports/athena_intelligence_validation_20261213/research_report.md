@@ -8,7 +8,11 @@ Funding and mark/index/premium inputs are excluded. Funding `calc_time` is unver
 
 ## Regime diagnostics
 
-State counts: `{"down_trend": 0, "high_volatility": 114, "low_volatility": 0, "range": 0, "transition": 2287, "up_trend": 20}`; transition share 94.5%; daily label changes 164; agreement with the separate causal statistical baseline 5.4% (not accuracy). There is no independent ground truth, so classification quality and calibration are not established.
+Detector states: `{"down_trend": 0, "high_volatility": 114, "low_volatility": 0, "range": 0, "transition": 2287, "up_trend": 20}`; transition share 94.5%; daily detector-label changes 164; agreement with the separate causal statistical baseline 5.4% (not accuracy). There is no independent ground truth, so classification quality and calibration are not established.
+
+### Condition labels are independent of detector states
+
+Condition-stratified volatility rows do NOT group on the Athena detector output. They use a separate descriptive function over candles available at each forecast origin: high volatility if trailing 1-day per-bar RMS return is at least 0.004; otherwise range if trailing 7-day directional efficiency is below 0.15; otherwise bull if trailing 7-day return exceeds 4% and trailing 1-day return is positive; bear if it is below -4% and the 1-day return is negative; transition otherwise. These rules are causal and could technically be computed at decision time from completed candles, but are used only as retrospective research strata here—not as Athena's production regime state or strategy input. Thus 674 range condition observations do not conflict with zero detector `range` labels. They are separate classifications and neither is ground truth.
 
 ### Confidence threshold sensitivity
 
@@ -52,7 +56,7 @@ Variance RMSE, MAE, QLIKE (lower is better). Exact values plus bootstrap interva
 
 ## Condition-stratified results
 
-Conditions use trailing 7d/1d data known at origin. Intervals use deterministic 7-origin circular moving-block bootstrap (300 draws); fewer than 14 observations yields unavailable uncertainty. Overlapping forecast windows remain dependent.
+The condition column uses the independent descriptive origin-time labels defined above, not detector predictions. Intervals use deterministic 7-origin circular moving-block bootstrap (300 draws); fewer than 14 observations yields unavailable uncertainty. Overlapping forecast windows remain dependent.
 
 | Horizon | Condition | Estimator | n | RMSE | MAE | QLIKE | QLIKE 95% CI |
 |---:|---|---|---:|---:|---:|---:|---|
