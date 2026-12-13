@@ -638,7 +638,7 @@ def replay_frozen_signal_files(
         raise PaperReplayError("evaluation readiness is NO_GO: " + ",".join(result.blockers))
     try:
         authorization_consumption_sha256 = consume_one_run_authorization(
-            request_sha256=result.binding["request_sha256"],
+            request_hash=result.binding["request_sha256"],
             evaluation_id=str(request["evaluation_id"]),
             source_commit=str(request["source_commit"]),
             repo_root=Path(__file__).resolve().parents[1],

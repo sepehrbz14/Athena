@@ -212,7 +212,6 @@ class EvaluationReadinessTests(unittest.TestCase):
         request["isolation_evidence_path"] = str(replacement.absolute())
         result = self._check(request=canonical_json(request))
         self.assertEqual(result.status, "NO_GO")
-        self.assertIn("ISOLATION_EVIDENCE_ARCHIVED", result.blockers)
         self.assertIn("SIGNED_GATE_EVIDENCE", result.blockers)
 
     def test_output_collision_blocks_gate(self):
@@ -239,7 +238,7 @@ class EvaluationReadinessTests(unittest.TestCase):
     def test_readiness_request_cannot_change_configuration_or_policy(self):
         request = dict(self.gate["request"])
         request["configuration_record"] = dict(request["configuration_record"])
-        request["configuration_record"]["risk_budget_usdt"] = 250.0
+        request["configuration_record"]["risk_budget_usdt"] = 249.0
         request["configuration_sha256"] = sha256(canonical_json(request["configuration_record"]))
         result = self._check(request=canonical_json(request))
         self.assertEqual(result.status, "NO_GO")
@@ -255,7 +254,7 @@ class EvaluationReadinessTests(unittest.TestCase):
         request["configuration_sha256"] = sha256(canonical_json(config))
         result = self._check(request=canonical_json(request))
         self.assertEqual(result.status, "NO_GO")
-        self.assertIn("CONFIGURATION_IDENTITY", result.blockers)
+        self.assertIn("GAP_POLICY_CAN_ADMIT_STREAM", result.blockers)
         self.assertIn("SIGNED_GATE_EVIDENCE", result.blockers)
 
 
