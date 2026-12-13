@@ -8,10 +8,6 @@ jobs:
   unittest:
     name: Python 3.13 / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    env:
-      TEMP: ${{ runner.temp }}/athena-ci-temp
-      TMP: ${{ runner.temp }}/athena-ci-temp
-      TMPDIR: ${{ runner.temp }}/athena-ci-temp
     strategy:
       fail-fast: false
       matrix:
@@ -28,6 +24,10 @@ jobs:
         run: python -m pip install -e ".[test]"
       - name: Prepare temporary directory
         shell: pwsh
-        run: New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
+        run: New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'athena-ci-temp') | Out-Null
       - name: Run complete regression suite
+        env:
+          TEMP: ${{ runner.temp }}/athena-ci-temp
+          TMP: ${{ runner.temp }}/athena-ci-temp
+          TMPDIR: ${{ runner.temp }}/athena-ci-temp
         run: python -m unittest discover -s tests -v
