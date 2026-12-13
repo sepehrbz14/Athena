@@ -1,21 +1,22 @@
 # Athena Evaluation Infrastructure Readiness
 
-**Assessment:** 2026-12-08
-**Code baseline assessed:** `codex/phase9-gap-aware-replay` at `6378ff4d65e61f9a4d1115c531b2107406944e7b`
+**Assessment:** 2026-12-13
+**Code baseline assessed:** `codex/phase9-gap-aware-replay` at `5659b16803213dec694a0629a4507c9595169173`
 **Recommendation:** **NO-GO**
 **Evaluation/holdout activity:** none; readiness is a non-executing preflight.
 
 ## Outcome
 
-The dated gate was implemented and invoked against the known frozen files. Its
-machine result is [readiness.json](readiness_run_001/readiness.json) and its
-human result is [readiness.md](readiness_run_001/readiness.md). The request and
-all file bindings are in [preflight_request_no_go.json](preflight_request_no_go.json).
-The preflight confirmed the three frozen data-file hashes and the frozen
-strict-policy configuration digest. It blocked the missing original manifest,
-source-worktree cleanliness, independent trust pin/signatures, VM evidence,
-M3/M4 readiness, and separate one-run authorization. It reports
-`evaluation_started=false` and `holdout_accessed=false`.
+The final gate preflight ran at the clean source commit above. Its machine result
+is [the final readiness JSON](readiness_run_final/readiness.json) and its human
+report is [the final readiness report](readiness_run_final/readiness.md); the
+canonical request is [preflight_request_final.json](preflight_request_final.json).
+It produced **NO-GO**, with 28 checks and 19 blocked checks. Frozen data hashes,
+strict-policy configuration digest, gap-report hash, clean source revision, and
+exclusive output check passed. The original manifest, external trust/role
+signatures, one-run WORM ledger, isolation evidence, M3/M4 evidence, and exact
+authorization were absent. `evaluation_started=false` and
+`holdout_accessed=false`.
 
 ## Provenance
 
@@ -98,12 +99,17 @@ system is required to proceed.
   Local Python 3.13 lacks `cryptography` and `pytest`. Direct installation of
   `cryptography` and the editable package failed because the configured network
   proxy refused connections (`WinError 10061`).
-- The complete-suite attempt before the final two audit safeguards reported
-  167 discovered tests, 165 passing and 2 import errors caused by missing
-  `cryptography`. The expanded suite has not been fully rerun because that
-  dependency remains unavailable. No all-tests-passed claim is made.
+- The complete-suite attempt on the final code reported 167 discovered tests,
+  165 passing and 2 import errors caused by missing `cryptography` (the
+  readiness test module and the replay integration test). No all-tests-passed
+  claim is made.
 - CI was not triggered or verified: `git push origin codex/phase9-gap-aware-replay`
   failed because the host could not resolve `github.com`.
+- The requested starting commit `8625090b638e918105490884158d3b0f29ece1e0`
+  was verified on the intended feature branch. Follow-up commit
+  `5659b16803213dec694a0629a4507c9595169173` adds the final audit safeguards.
+  Both are local; GitHub publication and CI remain blocked by unavailable
+  network/DNS in this environment.
 - No Linux isolation claim is made. No historical replay, M3 evaluation, M4
   qualification, prospective holdout access, or trading integration was run.
 
