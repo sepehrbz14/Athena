@@ -1,0 +1,510 @@
+{
+  "limitations": [
+    "daily origin sampling; no intraday evaluation",
+    "regime states have no objective ground truth; agreement is not classification accuracy",
+    "reference series excluded due gaps; funding excluded due calc_time uncertainty",
+    "volatility targets overlap and are not independent; moving-block intervals do not remove regime nonstationarity"
+  ],
+  "outputs": {
+    "condition_stratified_metrics.csv": "d17b63bae5e54eb889933b9606655152b71cde21b196b7ffe6bc9b2a56b98183",
+    "regime_outputs_daily.csv": "b1bf38443806b6fc8201c0800a9877c31cdcfa0eef9494a8d1b2f3e844e89768",
+    "regime_threshold_sensitivity.csv": "ccb33f2422ed3c692b91bf3e6b7b51491e23f14b9816930c75836b32b81da452",
+    "state_durations.csv": "b4431e904afd4e0907bf01fe43a3652792746362a290ec2b700a25767844911a",
+    "volatility_forecasts.csv": "53a73f7970ace282a02740509b75baab055422bd2bb5f8924832f8d5a3b25318"
+  },
+  "regime": {
+    "agreement_with_statistical_baseline": 0.053696819496076,
+    "classification_quality_claim": "not measurable without independently defined ground-truth labels",
+    "confidence_threshold_sensitivity": "regime_threshold_sensitivity.csv",
+    "daily_transition_count": 164,
+    "interpretation": "descriptive stability and baseline agreement, not accuracy or future-market prediction",
+    "state_duration_summary": {
+      "down_trend": {
+        "episodes": 0,
+        "median_daily_origins": null
+      },
+      "high_volatility": {
+        "episodes": 63,
+        "median_daily_origins": 1
+      },
+      "low_volatility": {
+        "episodes": 0,
+        "median_daily_origins": null
+      },
+      "range": {
+        "episodes": 0,
+        "median_daily_origins": null
+      },
+      "transition": {
+        "episodes": 82,
+        "median_daily_origins": 14
+      },
+      "up_trend": {
+        "episodes": 20,
+        "median_daily_origins": 1
+      }
+    },
+    "total_output_counts": {
+      "down_trend": 0,
+      "high_volatility": 114,
+      "low_volatility": 0,
+      "range": 0,
+      "transition": 2287,
+      "up_trend": 20
+    },
+    "transition_fraction": 0.9446509706732755
+  },
+  "source": {
+    "funding_used": false,
+    "interval": "15m",
+    "market": "Binance USD-M BTCUSDT perpetual",
+    "path": "G:\\Athena's Datasets\\binance_usdm_btcusdt_20261213\\normalized\\candles_15m.csv",
+    "reference_features_used": false,
+    "rows": 233760,
+    "sha256": "2d97200197da72fa7c255c1e081411f1f913355f078d0472503d8dc5f0f37397"
+  },
+  "split": {
+    "first_validation_origin_index": 163680,
+    "method": "chronological 70/30 by candle index; origins daily; horizon outcomes start with the first return after available_at",
+    "split_candle_index": 163632
+  },
+  "volatility": {
+    "condition_metrics": "condition_stratified_metrics.csv; conditions use only trailing 7d/1d observations available at origin",
+    "development_metrics": {
+      "10080": {
+        "ewma": {
+          "mae_variance": 0.007560541856692136,
+          "n": 1698,
+          "qlike": 1.3259561931951762,
+          "rmse_variance": 0.02361694180479308,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.7564799121609185,
+              2.103122989280784
+            ],
+            "rmse_variance_95ci": [
+              0.013016222676211867,
+              0.032656447611786196
+            ]
+          }
+        },
+        "naive_last_horizon": {
+          "mae_variance": 0.006397248354314929,
+          "n": 1698,
+          "qlike": 0.5269635670133375,
+          "rmse_variance": 0.01929941500870984,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.29787153365064195,
+              0.87194830499033
+            ],
+            "rmse_variance_95ci": [
+              0.009040446216163974,
+              0.027616053482148267
+            ]
+          }
+        },
+        "rolling_1d": {
+          "mae_variance": 0.007086778866267574,
+          "n": 1698,
+          "qlike": 1.040451473621662,
+          "rmse_variance": 0.027527506795024283,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.5970709393421121,
+              1.651257704741556
+            ],
+            "rmse_variance_95ci": [
+              0.011137417115779837,
+              0.04222626054903562
+            ]
+          }
+        }
+      },
+      "1440": {
+        "ewma": {
+          "mae_variance": 0.0009415511379112297,
+          "n": 1698,
+          "qlike": 0.5683133301281535,
+          "rmse_variance": 0.0029333938415247876,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.48636950164699705,
+              0.6653139219125753
+            ],
+            "rmse_variance_95ci": [
+              0.0016441137260223317,
+              0.003931865487133105
+            ]
+          }
+        },
+        "naive_last_horizon": {
+          "mae_variance": 0.000951242761103738,
+          "n": 1698,
+          "qlike": 0.5827083723472563,
+          "rmse_variance": 0.004234961471223451,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.44785649871368194,
+              0.7658869465018348
+            ],
+            "rmse_variance_95ci": [
+              0.0015355814022381582,
+              0.006729837364679781
+            ]
+          }
+        },
+        "rolling_1d": {
+          "mae_variance": 0.000951242761103738,
+          "n": 1698,
+          "qlike": 0.5827083723472563,
+          "rmse_variance": 0.004234961471223451,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.44785649871368194,
+              0.7658869465018348
+            ],
+            "rmse_variance_95ci": [
+              0.0015355814022381582,
+              0.006729837364679781
+            ]
+          }
+        }
+      },
+      "240": {
+        "ewma": {
+          "mae_variance": 0.00019786463265755188,
+          "n": 1698,
+          "qlike": 0.6361371767462894,
+          "rmse_variance": 0.0018839196581308063,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.5181051781332231,
+              0.7796732647128164
+            ],
+            "rmse_variance_95ci": [
+              0.0003177100363658809,
+              0.0032083024244329962
+            ]
+          }
+        },
+        "naive_last_horizon": {
+          "mae_variance": 0.00021561664415439602,
+          "n": 1698,
+          "qlike": 0.8221680832288412,
+          "rmse_variance": 0.0018851875648642409,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.7021806160448893,
+              0.9588562721205329
+            ],
+            "rmse_variance_95ci": [
+              0.00036812868258249276,
+              0.0031867883003049175
+            ]
+          }
+        },
+        "rolling_1d": {
+          "mae_variance": 0.00020648570436886533,
+          "n": 1698,
+          "qlike": 0.6368001149891376,
+          "rmse_variance": 0.00207068736850339,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.5039252734783933,
+              0.8013341492642773
+            ],
+            "rmse_variance_95ci": [
+              0.00028301217506169487,
+              0.003545302129829757
+            ]
+          }
+        }
+      },
+      "60": {
+        "ewma": {
+          "mae_variance": 5.411587631337765e-05,
+          "n": 1698,
+          "qlike": 0.8987441742349155,
+          "rmse_variance": 0.00027738815390724274,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.6709011711504965,
+              1.27615852321006
+            ],
+            "rmse_variance_95ci": [
+              0.00011841640901259366,
+              0.0004409150241166451
+            ]
+          }
+        },
+        "naive_last_horizon": {
+          "mae_variance": 6.367914195328466e-05,
+          "n": 1698,
+          "qlike": 2.468100506755587,
+          "rmse_variance": 0.00042223706620605713,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              2.0577320414445563,
+              3.024447021692708
+            ],
+            "rmse_variance_95ci": [
+              0.00012905612748559948,
+              0.0006644809147209659
+            ]
+          }
+        },
+        "rolling_1d": {
+          "mae_variance": 5.368112144058058e-05,
+          "n": 1698,
+          "qlike": 0.9180706685006168,
+          "rmse_variance": 0.000288227001408862,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.6815285595709275,
+              1.2783807319184863
+            ],
+            "rmse_variance_95ci": [
+              0.00011181780322896404,
+              0.00047574824969372437
+            ]
+          }
+        }
+      }
+    },
+    "horizons_minutes": [
+      60,
+      240,
+      1440,
+      10080
+    ],
+    "metrics": "variance RMSE/MAE and QLIKE; lower is better",
+    "target": "sum of squared log returns strictly after available_at",
+    "validation_metrics": {
+      "10080": {
+        "ewma": {
+          "mae_variance": 0.002726037211761581,
+          "n": 723,
+          "qlike": 0.8135821046021086,
+          "rmse_variance": 0.005834342302890168,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.6198731921951739,
+              1.0706437625317946
+            ],
+            "rmse_variance_95ci": [
+              0.0038730643699553557,
+              0.00787395960549844
+            ]
+          }
+        },
+        "naive_last_horizon": {
+          "mae_variance": 0.0019926955806452355,
+          "n": 723,
+          "qlike": 0.19830911359865508,
+          "rmse_variance": 0.003147888249436666,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.14252310574125368,
+              0.27338145765858374
+            ],
+            "rmse_variance_95ci": [
+              0.0024783786404435106,
+              0.0038190266272580243
+            ]
+          }
+        },
+        "rolling_1d": {
+          "mae_variance": 0.00239282916783777,
+          "n": 723,
+          "qlike": 0.6757970208226212,
+          "rmse_variance": 0.004068380503981255,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.5016491437876306,
+              0.8778144561619958
+            ],
+            "rmse_variance_95ci": [
+              0.003321192163973735,
+              0.004891339007972008
+            ]
+          }
+        }
+      },
+      "1440": {
+        "ewma": {
+          "mae_variance": 0.00037177645847186045,
+          "n": 723,
+          "qlike": 0.44999502330315166,
+          "rmse_variance": 0.0008112975501496084,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.402820302653341,
+              0.5059723189102069
+            ],
+            "rmse_variance_95ci": [
+              0.0005125676731215381,
+              0.001116143142386803
+            ]
+          }
+        },
+        "naive_last_horizon": {
+          "mae_variance": 0.00036279248231429616,
+          "n": 723,
+          "qlike": 0.467886547139078,
+          "rmse_variance": 0.0006419926101241545,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.4190588818522547,
+              0.5290882078694343
+            ],
+            "rmse_variance_95ci": [
+              0.0005093707826322191,
+              0.0007882017830223803
+            ]
+          }
+        },
+        "rolling_1d": {
+          "mae_variance": 0.00036279248231429616,
+          "n": 723,
+          "qlike": 0.467886547139078,
+          "rmse_variance": 0.0006419926101241545,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.4190588818522547,
+              0.5290882078694343
+            ],
+            "rmse_variance_95ci": [
+              0.0005093707826322191,
+              0.0007882017830223803
+            ]
+          }
+        }
+      },
+      "240": {
+        "ewma": {
+          "mae_variance": 7.57328992906099e-05,
+          "n": 723,
+          "qlike": 0.4660232845681845,
+          "rmse_variance": 0.00019759839718967265,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.38912368864115426,
+              0.5539795787002372
+            ],
+            "rmse_variance_95ci": [
+              0.00011781795203302858,
+              0.00026341317917544693
+            ]
+          }
+        },
+        "naive_last_horizon": {
+          "mae_variance": 7.972714140925543e-05,
+          "n": 723,
+          "qlike": 0.6017176388242279,
+          "rmse_variance": 0.00023294705665640047,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.508301098307972,
+              0.7168895213405668
+            ],
+            "rmse_variance_95ci": [
+              0.00015506106801997289,
+              0.0003091636953511945
+            ]
+          }
+        },
+        "rolling_1d": {
+          "mae_variance": 7.583663142652319e-05,
+          "n": 723,
+          "qlike": 0.5951239520818409,
+          "rmse_variance": 0.0001888747519016474,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.5031562657040456,
+              0.6998102905159993
+            ],
+            "rmse_variance_95ci": [
+              0.00011108072621765341,
+              0.0002671927669060107
+            ]
+          }
+        }
+      },
+      "60": {
+        "ewma": {
+          "mae_variance": 2.5906540930292006e-05,
+          "n": 723,
+          "qlike": 0.7626046672455664,
+          "rmse_variance": 0.0001224581941369206,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.5932408186819527,
+              0.9391574811455541
+            ],
+            "rmse_variance_95ci": [
+              4.170556823934148e-05,
+              0.0002024689092345547
+            ]
+          }
+        },
+        "naive_last_horizon": {
+          "mae_variance": 2.420397161901387e-05,
+          "n": 723,
+          "qlike": 2.0481807092279376,
+          "rmse_variance": 0.00011935776140083411,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              1.5449415433946792,
+              2.6296440725197057
+            ],
+            "rmse_variance_95ci": [
+              4.1992679709567446e-05,
+              0.00019359693929097278
+            ]
+          }
+        },
+        "rolling_1d": {
+          "mae_variance": 2.6976541940206213e-05,
+          "n": 723,
+          "qlike": 0.9823608042646338,
+          "rmse_variance": 0.00012377779029305194,
+          "uncertainty": {
+            "method": "300 deterministic circular moving-block bootstrap replicates, block=7 daily origins",
+            "qlike_95ci": [
+              0.7875526551222128,
+              1.2078240244925929
+            ],
+            "rmse_variance_95ci": [
+              3.8901098819509845e-05,
+              0.0002058055752421198
+            ]
+          }
+        }
+      }
+    }
+  }
+}
