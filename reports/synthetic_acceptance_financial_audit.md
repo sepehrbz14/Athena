@@ -48,4 +48,14 @@ The ingestion provenance now scopes its dirty check to `crypto_bot/frozen_signal
 
 ## Tests and disposition
 
-Focused validation on the clean pinned checkout: `python -m unittest tests.test_portfolio_cli tests.test_frozen_signal_ingestion -v` passed (22 tests). Full discovery ran 169 tests; 163 passed and 6 errored because this environment lacks `cryptography` for two signed synthetic replay tests and Windows temporary-directory `os.replace` failed for four paper-runner tests. `pytest` is not installed. These environment failures are unrelated to the changed code; a clean CI result is still needed. The funding convention is retained. The confirmed fill-slippage defect and provenance scope/hash discrepancy were corrected with focused coverage. No historical evaluation, holdout access, frozen data/protocol change, exchange connection, or live trading was performed.
+Focused local validation on the clean pinned checkout: `python -m unittest tests.test_portfolio_cli tests.test_frozen_signal_ingestion -v` passed (22 tests). Full discovery on the local Windows sandbox encountered environment issues; CI below is authoritative and passed the complete suite on both platforms with declared dependencies.
+
+GitHub Actions run [49124052632](https://github.com/sepehrbz14/Athena/actions/runs/49124052632) on commit `5cd130c429422a1c5f471abc1abf53f7fee70232` completed successfully on both `ubuntu-latest` and `windows-latest`. Each matrix job installed `python -m pip install -e ".[test]"`, prepared runner-local temporary storage, completed `python -m unittest discover -s tests -v`, and uploaded its synthetic acceptance artifacts. Windows `TEMP`, `TMP`, and `TMPDIR` are set to `$RUNNER_TEMP/athena-ci-temp`; the signed replay tests were not skipped.
+
+Fresh artifact references from that run (available until 2027-03-13):
+
+- Ubuntu: [synthetic-acceptance-ubuntu-latest, artifact 16679559082](https://github.com/sepehrbz14/Athena/actions/runs/49124052632)
+- Windows: [synthetic-acceptance-windows-latest, artifact 16680416277](https://github.com/sepehrbz14/Athena/actions/runs/49124052632)
+- Artifact archive digests: Ubuntu `sha256:0dfdc18c617762b45ec86a075e898c5938b10a84d834778bf46c28101608cd47`; Windows `sha256:d5c702839445bf31131412f8ce1ad713208bdf48e8a3fdb92e92b95e2b3f63d1`.
+
+Both CI jobs reran the synthetic acceptance scenario and published the reports with the per-fill slippage and revised provenance implementation. The funding convention is retained. The confirmed fill-slippage defect and provenance scope/hash discrepancy were corrected with focused coverage. No historical evaluation, holdout access, frozen data/protocol change, exchange connection, or live trading was performed.
