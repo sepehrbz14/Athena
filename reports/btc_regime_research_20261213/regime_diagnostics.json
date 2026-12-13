@@ -1,0 +1,177 @@
+{
+  "candidate_configuration": {
+    "efficiency_directional_return_min": 0.02,
+    "efficiency_range_max": 0.15,
+    "efficiency_trend_min": 0.35,
+    "legacy_config": {
+      "confidence_threshold": 0.45,
+      "high_volatility_threshold": 0.004,
+      "low_volatility_threshold": 0.0004,
+      "trend_threshold": 0.18
+    },
+    "lookback_bars": 672,
+    "range_efficiency_max": 0.25,
+    "range_tstat_abs_max": 0.5,
+    "sampling_bars": 96,
+    "tstat_trend_cutoff": 2,
+    "volatility_cutoffs": "development-only q10/q90"
+  },
+  "caveat": "These are descriptive definitions; no ground-truth labels or predictive accuracy claims.",
+  "development_vol_q10": 0.001278733183333935,
+  "development_vol_q90": 0.005120417674496212,
+  "origins": 2428,
+  "outputs": {
+    "regime_candidates_daily.csv": "e34daea6d3e2ff7631dc3986aff3c819a290c2d4c900850fe580d831e461e33a"
+  },
+  "row_count": 233760,
+  "source_sha256": "2d97200197da72fa7c255c1e081411f1f913355f078d0472503d8dc5f0f37397",
+  "split_index": 163632,
+  "threshold_sensitivity": [
+    {
+      "counts": {
+        "bear_trend": 0,
+        "bull_trend": 0,
+        "high_volatility": 20,
+        "low_volatility": 0,
+        "range": 225,
+        "transition": 459
+      },
+      "legacy_confidence_threshold": 0.25,
+      "transition_fraction": 0.6287671232876713
+    },
+    {
+      "counts": {
+        "bear_trend": 0,
+        "bull_trend": 0,
+        "high_volatility": 11,
+        "low_volatility": 0,
+        "range": 0,
+        "transition": 706
+      },
+      "legacy_confidence_threshold": 0.35,
+      "transition_fraction": 0.9671232876712329
+    },
+    {
+      "counts": {
+        "bear_trend": 0,
+        "bull_trend": 0,
+        "high_volatility": 6,
+        "low_volatility": 0,
+        "range": 0,
+        "transition": 722
+      },
+      "legacy_confidence_threshold": 0.45,
+      "transition_fraction": 0.989041095890411
+    },
+    {
+      "counts": {
+        "bear_trend": 0,
+        "bull_trend": 0,
+        "high_volatility": 3,
+        "low_volatility": 0,
+        "range": 0,
+        "transition": 726
+      },
+      "legacy_confidence_threshold": 0.6,
+      "transition_fraction": 0.9945205479452055
+    },
+    {
+      "counts": {
+        "bear_trend": 0,
+        "bull_trend": 0,
+        "high_volatility": 0,
+        "low_volatility": 0,
+        "range": 0,
+        "transition": 730
+      },
+      "legacy_confidence_threshold": 0.75,
+      "transition_fraction": 1.0
+    }
+  ],
+  "validation": {
+    "efficiency_definition": {
+      "episodes": {
+        "bear": 0,
+        "bull": 0,
+        "high_volatility": 11,
+        "low_volatility": 77,
+        "range": 90,
+        "transition": 3
+      },
+      "label_changes": 180,
+      "median_duration_origins": {
+        "bear": null,
+        "bull": null,
+        "high_volatility": 1,
+        "low_volatility": 1,
+        "range": 5,
+        "transition": 2
+      },
+      "transition_fraction": 0.0136986301369863,
+      "validation_counts": {
+        "bear": 0,
+        "bull": 0,
+        "high_volatility": 14,
+        "low_volatility": 120,
+        "range": 586,
+        "transition": 10
+      }
+    },
+    "legacy": {
+      "episodes": {
+        "bear": 0,
+        "bull": 2,
+        "high_volatility": 6,
+        "low_volatility": 0,
+        "range": 0,
+        "transition": 9
+      },
+      "label_changes": 16,
+      "median_duration_origins": {
+        "bear": null,
+        "bull": 1,
+        "high_volatility": 1,
+        "low_volatility": null,
+        "range": null,
+        "transition": 45
+      },
+      "transition_fraction": 0.989041095890411,
+      "validation_counts": {
+        "bear": 0,
+        "bull": 2,
+        "high_volatility": 6,
+        "low_volatility": 0,
+        "range": 0,
+        "transition": 722
+      }
+    },
+    "tstat_definition": {
+      "episodes": {
+        "bear": 2,
+        "bull": 9,
+        "high_volatility": 11,
+        "low_volatility": 77,
+        "range": 109,
+        "transition": 121
+      },
+      "label_changes": 328,
+      "median_duration_origins": {
+        "bear": 1,
+        "bull": 2,
+        "high_volatility": 1,
+        "low_volatility": 1,
+        "range": 2,
+        "transition": 2
+      },
+      "transition_fraction": 0.4643835616438356,
+      "validation_counts": {
+        "bear": 3,
+        "bull": 21,
+        "high_volatility": 14,
+        "low_volatility": 120,
+        "range": 233,
+        "transition": 339
+      }
+    }
+  }
+}
