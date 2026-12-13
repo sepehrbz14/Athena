@@ -1,0 +1,46 @@
+{
+  "schema_version": "athena.market_data_manifest.v1",
+  "dataset_id": "binance_usdm_btcusdt_YYYYMMDD",
+  "venue": "binance",
+  "market_type": "usdm_perpetual",
+  "symbol": "BTCUSDT",
+  "contract_type": "perpetual",
+  "margin_asset": "USDT",
+  "quantity_unit": "BTC",
+  "interval": "15m",
+  "timestamp_unit_raw": "unix_ms",
+  "timestamp_semantics": "candle_open_time_utc",
+  "coverage_utc": {
+    "start_inclusive": "2019-12-31T00:00:00Z",
+    "end_exclusive": "2026-12-01T00:00:00Z",
+    "first_observed": "2019-12-31T00:00:00Z",
+    "last_observed": "2026-11-30T23:45:00Z"
+  },
+  "retrieved_at_utc": "2026-12-13T00:00:00Z",
+  "source": {
+    "publisher": "Binance",
+    "product": "USD-M Futures public data",
+    "endpoint_or_archive_category": "futures/um/monthly/klines/BTCUSDT/15m",
+    "source_urls": ["https://data.binance.vision/data/futures/um/monthly/klines/BTCUSDT/15m/"],
+    "retrieval_tool_version": ""
+  },
+  "files": [
+    {
+      "path": "raw/futures/um/monthly/klines/BTCUSDT/15m/BTCUSDT-15m-YYYY-MM.zip",
+      "data_type": "klines_15m",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "row_count": 0,
+      "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "source_archive": "BTCUSDT-15m-YYYY-MM.zip",
+      "publisher_checksum_verified": false,
+      "schema_version": "binance_usdm_kline.v1",
+      "coverage_start_utc": "2019-12-31T00:00:00Z",
+      "coverage_end_utc": "2026-12-01T00:00:00Z"
+    }
+  ],
+  "known_gaps": [],
+  "duplicates": [],
+  "rejected_rows": [],
+  "validation_status": "not_validated",
+  "notes": ["Replace placeholders. Keep raw source archives immutable. Record each source archive as a separate files[] entry."]
+}

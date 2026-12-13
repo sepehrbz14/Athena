@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athena.local/schemas/athena2_market_data_manifest.v1.schema.json",
+  "title": "Athena 2.0 market data handoff manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "dataset_id", "venue", "market_type", "symbol", "contract_type", "margin_asset", "quantity_unit", "interval", "timestamp_unit_raw", "timestamp_semantics", "coverage_utc", "retrieved_at_utc", "source", "files", "known_gaps", "validation_status"],
+  "properties": {
+    "schema_version": {"const": "athena.market_data_manifest.v1"},
+    "dataset_id": {"type": "string", "minLength": 1},
+    "venue": {"type": "string", "minLength": 1},
+    "market_type": {"enum": ["spot", "usdm_perpetual", "coinm_perpetual", "delivery_futures", "unknown"]},
+    "symbol": {"type": "string", "minLength": 1},
+    "contract_type": {"type": "string", "minLength": 1},
+    "margin_asset": {"type": "string", "minLength": 1},
+    "quantity_unit": {"type": "string", "minLength": 1},
+    "interval": {"type": "string", "minLength": 1},
+    "timestamp_unit_raw": {"enum": ["unix_ms", "unix_us", "unix_s", "iso8601_utc"]},
+    "timestamp_semantics": {"type": "string", "minLength": 1},
+    "coverage_utc": {
+      "type": "object", "additionalProperties": false,
+      "required": ["start_inclusive", "end_exclusive", "first_observed", "last_observed"],
+      "properties": {
+        "start_inclusive": {"type": "string", "format": "date-time"},
+        "end_exclusive": {"type": "string", "format": "date-time"},
+        "first_observed": {"type": "string", "format": "date-time"},
+        "last_observed": {"type": "string", "format": "date-time"}
+      }
+    },
+    "retrieved_at_utc": {"type": "string", "format": "date-time"},
+    "source": {
+      "type": "object", "additionalProperties": false,
+      "required": ["publisher", "product", "endpoint_or_archive_category", "source_urls"],
+      "properties": {
+        "publisher": {"type": "string"}, "product": {"type": "string"},
+        "endpoint_or_archive_category": {"type": "string"},
+        "source_urls": {"type": "array", "items": {"type": "string", "format": "uri"}, "minItems": 1},
+        "retrieval_tool_version": {"type": "string"}
+      }
+    },
+    "files": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["path", "data_type", "sha256", "row_count", "source_sha256"],
+        "properties": {
+          "path": {"type": "string"}, "data_type": {"type": "string"},
+          "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "row_count": {"type": "integer", "minimum": 0},
+          "source_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "source_archive": {"type": "string"},
+          "publisher_checksum_verified": {"type": "boolean"},
+          "schema_version": {"type": "string"},
+          "coverage_start_utc": {"type": "string", "format": "date-time"},
+          "coverage_end_utc": {"type": "string", "format": "date-time"}
+        }
+      }
+    },
+    "known_gaps": {"type": "array", "items": {"$ref": "#/$defs/gap"}},
+    "duplicates": {"type": "array", "items": {"$ref": "#/$defs/quality_issue"}},
+    "rejected_rows": {"type": "array", "items": {"$ref": "#/$defs/quality_issue"}},
+    "validation_status": {"enum": ["not_validated", "passed", "passed_with_documented_gaps", "rejected"]},
+    "notes": {"type": "array", "items": {"type": "string"}}
+  },
+  "$defs": {
+    "gap": {
+      "type": "object", "additionalProperties": false,
+      "required": ["previous_observation_utc", "next_observation_utc", "missing_intervals", "interval", "disposition"],
+      "properties": {
+        "previous_observation_utc": {"type": "string", "format": "date-time"},
+        "next_observation_utc": {"type": "string", "format": "date-time"},
+        "missing_intervals": {"type": "integer", "minimum": 1},
+        "interval": {"type": "string"}, "disposition": {"type": "string"}
+      }
+    },
+    "quality_issue": {
+      "type": "object", "additionalProperties": false,
+      "required": ["file", "row_number", "timestamp", "reason"],
+      "properties": {
+        "file": {"type": "string"}, "row_number": {"type": "integer", "minimum": 1},
+        "timestamp": {"type": ["string", "null"]}, "reason": {"type": "string"}
+      }
+    }
+  }
+}

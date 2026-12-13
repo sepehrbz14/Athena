@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athena.local/schemas/athena2_btc_15m_candle.v1.schema.json",
+  "title": "Athena 2.0 normalized BTCUSDT USD-M 15-minute candle row",
+  "description": "Schema for one normalized CSV row; timestamps are ISO-8601 UTC. Source values must be retained without synthesis.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["open_time", "open", "high", "low", "close", "base_volume", "close_time", "quote_volume", "trade_count", "taker_buy_base_volume", "taker_buy_quote_volume"],
+  "properties": {
+    "open_time": {"type": "string", "format": "date-time", "pattern": "Z$", "description": "UTC candle-open time, exactly on a 15-minute boundary."},
+    "open": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$", "description": "Trade-price open, USDT per BTC."},
+    "high": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$", "description": "Trade-price high, USDT per BTC."},
+    "low": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$", "description": "Trade-price low, USDT per BTC."},
+    "close": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$", "description": "Trade-price close, USDT per BTC."},
+    "base_volume": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$", "description": "Traded base quantity, BTC."},
+    "close_time": {"type": "string", "format": "date-time", "pattern": "Z$", "description": "Source candle close instant; for Binance 15m klines this is open_time + 14m59.999s."},
+    "quote_volume": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$", "description": "Traded quote notional, USDT."},
+    "trade_count": {"type": "integer", "minimum": 0},
+    "taker_buy_base_volume": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$", "description": "Base volume bought by takers, BTC."},
+    "taker_buy_quote_volume": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$", "description": "Quote volume bought by takers, USDT."}
+  }
+}

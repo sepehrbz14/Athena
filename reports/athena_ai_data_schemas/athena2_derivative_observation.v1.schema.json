@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athena.local/schemas/athena2_derivative_observation.v1.schema.json",
+  "title": "Athena derivative observation (mark, index, premium or open interest)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["series", "symbol", "observation_time", "available_at", "value", "unit", "source_file"],
+  "properties": {
+    "series": {"enum": ["mark_price", "index_price", "premium_index", "open_interest"]},
+    "symbol": {"const": "BTCUSDT"},
+    "observation_time": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "available_at": {"type": "string", "format": "date-time", "pattern": "Z$", "description": "Earliest documented source publication/availability time; do not assume it equals the interval end."},
+    "interval": {"type": ["string", "null"], "description": "Native source period, e.g. 1m for price klines or 5m for metrics; null for an event/point series."},
+    "open": {"type": ["string", "null"]},
+    "high": {"type": ["string", "null"]},
+    "low": {"type": ["string", "null"]},
+    "close": {"type": ["string", "null"]},
+    "value": {"type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?$"},
+    "unit": {"type": "string", "description": "Explicit unit, e.g. USDT/BTC price, ratio, BTC, or contracts."},
+    "source_file": {"type": "string"}
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athena.local/schemas/athena2_funding_event.v1.schema.json",
+  "title": "Athena USD-M BTCUSDT realized funding event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["symbol", "funding_time", "funding_rate"],
+  "properties": {
+    "symbol": {"const": "BTCUSDT"},
+    "funding_time": {"type": "string", "format": "date-time", "pattern": "Z$", "description": "Actual settlement event time in UTC, not a projected schedule."},
+    "funding_rate": {"type": "string", "pattern": "^-?[0-9]+(\\.[0-9]+)?$", "description": "Realized rate as supplied by source; preserve sign and precision."},
+    "mark_price": {"type": ["string", "null"], "pattern": "^[0-9]+(\\.[0-9]+)?$", "description": "Source-provided settlement mark if present; null when absent, never reconstructed."},
+    "funding_rate_type": {"type": ["string", "null"]},
+    "source_time_ms": {"type": "integer", "minimum": 0},
+    "source_file": {"type": "string"}
+  }
+}
