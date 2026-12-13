@@ -569,7 +569,7 @@ def replay_frozen_signal_files(
     never starts a replay.
     """
     from .evaluation_readiness import (
-        TRUST_HASH_ENV, _json_no_duplicates,
+        TRUST_HASH_ENV, _json_no_duplicates, consume_one_run_authorization,
         check_readiness, load_external_trust_bundle,
     )
     request_path = Path(readiness_request_path).expanduser().absolute()
@@ -636,11 +636,30 @@ def replay_frozen_signal_files(
         raise PaperReplayError(f"evaluation readiness verification failed closed: {exc}") from exc
     if result.status != "READY":
         raise PaperReplayError("evaluation readiness is NO_GO: " + ",".join(result.blockers))
+    try:
+        authorization_consumption_sha256 = consume_one_run_authorization(
+            request_sha256=result.binding["request_sha256"],
+            evaluation_id=str(request["evaluation_id"]),
+            source_commit=str(request["source_commit"]),
+            repo_root=Path(__file__).resolve().parents[1],
+            expected_ledger_locator=str(result.binding["authorization_ledger_locator"]),
+        )
+    except Exception as exc:
+        raise PaperReplayError(f"one-run authorization could not be consumed: {exc}") from exc
     ingestion = ingest_frozen_signals(
         signal_csv_path=signal_csv_path, metadata_path=metadata_path,
         candle_csv_path=candle_csv_path, input_manifest_path=input_manifest_path,
         config=ingestion_config,
     )
+    verified_input_hashes = result.binding.get("input_hashes", {})
+    verified_manifest_hash = result.binding.get("input_manifest_sha256")
+    ingested_input_hashes = {
+        name: record["sha256"] for name, record in ingestion.manifest["inputs"].items()
+    }
+    if (ingestion.manifest.get("input_manifest_sha256") != verified_manifest_hash
+            or any(ingested_input_hashes.get(name) != verified_input_hashes.get(name)
+                   for name in ("signals", "metadata", "candles"))):
+        raise PaperReplayError("frozen input bytes changed between readiness verification and ingestion")
     decisions = tuple(decision_from_frozen_signal(
         signal, risk_budget_usdt=float(budget),
     ) for signal in ingestion.signals)
@@ -653,6 +672,7 @@ def replay_frozen_signal_files(
     input_hashes["readiness_request_sha256"] = hashlib.sha256(request_bytes).hexdigest()
     input_hashes["readiness_evidence_sha256"] = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
     input_hashes["trust_bundle_sha256"] = hashlib.sha256(trust_bytes).hexdigest()
+    input_hashes["authorization_consumption_sha256"] = authorization_consumption_sha256
     if configuration_file_sha256 is not None:
         input_hashes["configuration_file_sha256"] = configuration_file_sha256
     config_record = {

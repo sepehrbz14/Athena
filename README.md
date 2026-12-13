@@ -20,8 +20,11 @@ The frozen-file replay is fail-closed behind the dated evaluation-readiness
 gate. A readiness check never executes a replay; it emits JSON and Markdown
 evidence only. It requires the original authenticated manifest, signed
 custodian/protocol-owner/independent-verifier/M3/M4/run-authorization records,
-the trust bundle outside the repository, and a trust-bundle SHA-256 pinned by
-the restricted launcher. See
+the trust bundle outside the repository, a trust-bundle SHA-256 pinned by
+the restricted launcher, and the independently attested WORM one-run
+authorization ledger in `ATHENA_EVALUATION_AUTHORIZATION_LEDGER`. Replay
+atomically consumes the authorization before input ingestion; failed or
+interrupted runs do not silently make it reusable. See
 `reports/phase9_evaluation_infrastructure_readiness_2026-12-08/readiness_procedure.md`.
 
 The replay command requires those gate artifacts explicitly:

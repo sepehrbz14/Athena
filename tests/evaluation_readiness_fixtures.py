@@ -74,6 +74,8 @@ def write_signed_gate(root: Path, *, signal_path: Path, metadata_path: Path,
     m3_artifact = root / "synthetic_m3_readiness.json"
     m4_report = root / "synthetic_m4_qualification.json"
     isolation_archive = root / "synthetic_isolation_evidence.tar"
+    authorization_ledger = root / "authorization-ledger"
+    authorization_ledger.mkdir(exist_ok=True)
     m3_artifact.write_bytes(b"synthetic M3 readiness evidence")
     m4_report.write_bytes(b"synthetic M4 report evidence")
     isolation_archive.write_bytes(b"synthetic independently retained isolation evidence")
@@ -149,6 +151,8 @@ def write_signed_gate(root: Path, *, signal_path: Path, metadata_path: Path,
             "adversarial_evidence_sha256": isolation_hash,
             "evidence_retention_status": "WORM_IMMUTABLE",
             "evidence_locator": "synthetic://immutable-isolation-evidence/001",
+            "authorization_ledger_retention_status": "WORM_IMMUTABLE",
+            "authorization_ledger_locator": str(authorization_ledger.resolve()),
             "vm_instance_id": "synthetic-vm-01", "network": "disabled",
             "credentials_present": False, "input_mount": "read_only",
             "output_mount": "bounded_exclusive", "holdout_mounted": False,
@@ -197,5 +201,6 @@ def write_signed_gate(root: Path, *, signal_path: Path, metadata_path: Path,
         "request": request, "request_bytes": request_bytes,
         "request_path": request_path, "evidence_path": evidence_path,
         "trust_path": trust_path, "trust_bytes": trust_bytes, "trust_hash": trust_hash,
+        "authorization_ledger": authorization_ledger,
         "evidence_bytes": evidence_bytes,
     }

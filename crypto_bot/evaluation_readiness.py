@@ -46,6 +46,7 @@ FROZEN_CONFIGURATION_HASHES = {
     "flat-account-continuation.v1": "d8c3b40daaa41d83a6fc15a395852de1f6eac110bd672e91800ce1368bb37ce8",
 }
 TRUST_HASH_ENV = "ATHENA_EVALUATION_GATE_TRUST_BUNDLE_SHA256"
+AUTHORIZATION_LEDGER_ENV = "ATHENA_EVALUATION_AUTHORIZATION_LEDGER"
 
 _DOMAIN = b"ATHENA-EVALUATION-READINESS-RECORD-v1\x00"
 _ROLES = (
@@ -192,6 +193,79 @@ def load_external_trust_bundle(path_value: str | Path, repo_root: str | Path) ->
     return resolved.read_bytes()
 
 
+def _authorization_ledger_path(repo_root: Path) -> Path:
+    value = os.environ.get(AUTHORIZATION_LEDGER_ENV)
+    if not value:
+        raise OSError(f"{AUTHORIZATION_LEDGER_ENV} is not configured")
+    path = Path(value).expanduser().absolute()
+    if path.is_symlink() or not path.is_dir():
+        raise OSError("one-run authorization ledger must be a pre-provisioned non-symlink directory")
+    resolved = path.resolve(strict=True)
+    try:
+        resolved.relative_to(repo_root.resolve())
+    except ValueError:
+        pass
+    else:
+        raise OSError("one-run authorization ledger must be outside the repository")
+    return resolved
+
+
+def _authorization_marker(request_hash: str, ledger: Path) -> Path:
+    token = hashlib.sha256(b"ATHENA-PHASE9-ONE-RUN-v1\x00" + bytes.fromhex(request_hash)).hexdigest()
+    return ledger / f"{token}.consumed.json"
+
+
+def consume_one_run_authorization(request_hash: str, evaluation_id: str,
+                                  source_commit: str, repo_root: str | Path,
+                                  expected_ledger_locator: str) -> str:
+    """Atomically consume the exact signed authorization before any replay work.
+
+    The ledger directory must be independently attested as WORM. An incomplete
+    marker after a crash intentionally blocks retries; operators must preserve
+    it and issue a new evaluation ID and authorization for another attempt.
+    """
+    ledger = _authorization_ledger_path(Path(repo_root))
+    if str(ledger) != expected_ledger_locator:
+        raise OSError("authorization ledger location changed after signed readiness verification")
+    marker = _authorization_marker(request_hash, ledger)
+    record = canonical_json({
+        "schema_version": "athena.one-run-authorization-consumption.v1",
+        "request_sha256": request_hash,
+        "evaluation_id": evaluation_id,
+        "source_commit": source_commit,
+        "consumed_at_utc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+    }) + b"\n"
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_BINARY"):
+        flags |= os.O_BINARY
+    try:
+        descriptor = os.open(marker, flags, 0o400)
+    except FileExistsError as exc:
+        raise OSError("this one-run authorization has already been consumed") from exc
+    try:
+        with os.fdopen(descriptor, "wb", closefd=True) as stream:
+            stream.write(record)
+            stream.flush()
+            os.fsync(stream.fileno())
+        try:
+            os.chmod(marker, 0o400)
+        except OSError:
+            # The external WORM control is authoritative; filesystem mode is
+            # only an additional local safeguard.
+            pass
+        if os.name == "posix":
+            directory_fd = os.open(ledger, os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+    except Exception:
+        # Never remove the exclusive marker after a partial write: it safely
+        # burns the authorization and prevents an ambiguous replay retry.
+        raise
+    return sha256(record)
+
+
 def _finding(checks: list[dict[str, Any]], code: str, ok: bool, detail: str) -> None:
     checks.append({"code": code, "status": "PASS" if ok else "BLOCKED", "detail": detail})
 
@@ -299,6 +373,17 @@ def check_readiness(
         "evaluation_id": request["evaluation_id"], "scope": request["scope"],
         "request_sha256": request_hash, "gap_policy": request["gap_policy"],
     }
+    authorization_ledger: Path | None = None
+    try:
+        authorization_ledger = _authorization_ledger_path(root)
+        marker = _authorization_marker(request_hash, authorization_ledger)
+        marker_unused = not marker.exists() and not marker.is_symlink()
+        _finding(checks, "ONE_RUN_AUTHORIZATION_UNUSED", marker_unused,
+                 "no durable consumption record exists for this exact signed request" if marker_unused
+                 else "the exact one-run authorization has already been consumed")
+        binding["authorization_ledger_locator"] = str(authorization_ledger)
+    except Exception as exc:
+        _finding(checks, "ONE_RUN_AUTHORIZATION_UNUSED", False, str(exc))
     current_hashes: dict[str, str] = {}
     manifest: dict[str, Any] | None = None
     file_map = {
@@ -634,6 +719,8 @@ def _validate_payloads(payloads: Mapping[str, Mapping[str, Any]], binding: Mappi
             or environment.get("adversarial_evidence_sha256") != binding.get("isolation_evidence_sha256")
             or environment.get("evidence_retention_status") != "WORM_IMMUTABLE"
             or not environment.get("evidence_locator")
+            or environment.get("authorization_ledger_retention_status") != "WORM_IMMUTABLE"
+            or environment.get("authorization_ledger_locator") != binding.get("authorization_ledger_locator")
             or environment.get("network") != "disabled"
             or environment.get("credentials_present") is not False
             or environment.get("input_mount") != "read_only"
@@ -675,7 +762,8 @@ def _validate_payloads(payloads: Mapping[str, Mapping[str, Any]], binding: Mappi
     if (authorization.get("status") != "AUTHORIZED_ONE_RUN"
             or authorization.get("action") != "AUTHORIZE_PHASE9_HISTORICAL_REPLAY"
             or authorization.get("holdout_access") is not False
-            or authorization.get("evaluation_id") != request["evaluation_id"]):
+            or authorization.get("evaluation_id") != request["evaluation_id"]
+            or authorization.get("request_sha256") != binding["request_sha256"]):
         raise ValueError("separate exact-scope historical replay authorization is absent")
 
 

@@ -50,6 +50,17 @@ independently attested VM image and instance. Evidence and report bytes are
 hashed into the readiness result. Synthetic tests use generated ephemeral keys
 and do not constitute real attestations.
 
+The independent verifier must also attest a WORM authorization-consumption
+ledger outside the checkout. The launcher exposes its pre-provisioned directory
+as `ATHENA_EVALUATION_AUTHORIZATION_LEDGER`; the verifier signs that exact
+resolved locator and its immutable retention status. Preflight checks that the
+request-derived one-use marker is absent but does not write it. Immediately
+before ingestion, the replay API creates that marker atomically with
+exclusive-create semantics and fsync. Concurrent use permits only one winner.
+If the process crashes after consuming the marker, the authorization stays
+burned; operators must preserve it and obtain a new evaluation ID and signed
+authorization. A missing, reused, or unverified ledger blocks the run.
+
 The M4 readiness requirement is intentionally fail-closed. M4 statistical
 qualification is currently unauthorized; until the applicable owner authorizes
 and completes the required M4 validation, this gate cannot permit a replay.
@@ -132,8 +143,12 @@ blocks readiness. The original manifest and immutable external trust root cannot
 be reconstructed by the gate. Reports bind the exact canonical request and
 input hashes. The replay entry point independently reruns the gate before
 admission/execution and verifies the same request paths, effective configuration,
-and policy, so a standalone `READY` report cannot be substituted for the signed
-evidence. Evaluation output must use a new unique path.
+and policy, then atomically consumes the one-run authorization before opening
+the frozen ingestion pipeline. A standalone `READY` report cannot be substituted
+for the signed evidence, nor can it consume or authorize a run. Ingested input
+and original-manifest hashes are compared against the preflight-bound hashes to
+reject path replacement between verification and ingestion. Evaluation output
+must use a new unique path.
 
 After blockers are resolved, recreate a request from the recovered original
 manifest and exact artifacts; obtain the required signed evidence; run the

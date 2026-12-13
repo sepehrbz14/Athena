@@ -386,6 +386,7 @@ class PortfolioPaperReplayTests(unittest.TestCase):
                      (signal_path, metadata_path, candle_path, manifest_path)}
         with (patch.dict(os.environ, {
                  evaluation_readiness.TRUST_HASH_ENV: gate["trust_hash"],
+                 evaluation_readiness.AUTHORIZATION_LEDGER_ENV: str(gate["authorization_ledger"]),
                  "ATHENA_RESTRICTED_VM_VERIFIED": "1",
                  "ATHENA_RESTRICTED_VM_IMAGE_DIGEST": "sha256:" + "1" * 64,
                  "ATHENA_RESTRICTED_VM_INSTANCE_ID": "synthetic-vm-01",
@@ -410,6 +411,50 @@ class PortfolioPaperReplayTests(unittest.TestCase):
         self.assertEqual(manifest["replay"]["context"]["selected_signal_count"], 1)
         self.assertEqual(manifest["replay"]["context"]["evaluation_readiness"]["status"], "READY")
         self.assertEqual(manifest["replay"]["context"]["ingestion_manifest"]["inputs"]["signals"]["sha256"], sha(signal_path))
+        self.assertEqual(len(list(gate["authorization_ledger"].glob("*.consumed.json"))), 1)
+
+        # A manifest replacement after the gate read must be caught before any
+        # portfolio evaluation, even when its semantic JSON values are equal.
+        race_output = self.root / "manifest-race"
+        race_gate = write_signed_gate(
+            self.root, signal_path=signal_path, metadata_path=metadata_path,
+            candles_path=candle_path, input_manifest_path=manifest_path,
+            output_path=race_output,
+        )
+        from crypto_bot import evaluation_readiness
+        original_check = evaluation_readiness.check_readiness
+        original_manifest = manifest_path.read_bytes()
+
+        def verify_then_replace(**kwargs):
+            result = original_check(**kwargs)
+            manifest_path.write_text(json.dumps(json.loads(original_manifest), indent=2), encoding="utf-8")
+            return result
+
+        with (patch.dict(os.environ, {
+                 evaluation_readiness.TRUST_HASH_ENV: race_gate["trust_hash"],
+                 evaluation_readiness.AUTHORIZATION_LEDGER_ENV: str(race_gate["authorization_ledger"]),
+                 "ATHENA_RESTRICTED_VM_VERIFIED": "1",
+                 "ATHENA_RESTRICTED_VM_IMAGE_DIGEST": "sha256:" + "1" * 64,
+                 "ATHENA_RESTRICTED_VM_INSTANCE_ID": "synthetic-vm-01",
+             }),
+             patch.object(evaluation_readiness, "check_readiness", side_effect=verify_then_replace),
+             patch.object(evaluation_readiness, "_source_state",
+                          return_value=(race_gate["request"]["source_commit"], False)),
+             patch.object(evaluation_readiness.sys, "platform", "linux"),
+             patch.object(evaluation_readiness, "FROZEN_INPUT_HASHES", {
+                 "signals": sha(signal_path), "metadata": sha(metadata_path),
+                 "candles": sha(candle_path),
+             }),
+             self.assertRaises(PaperReplayError)):
+            replay_frozen_signal_files(
+                signal_csv_path=signal_path, metadata_path=metadata_path,
+                candle_csv_path=candle_path, input_manifest_path=manifest_path,
+                output_path=race_output,
+                readiness_request_path=race_gate["request_path"],
+                gate_evidence_path=race_gate["evidence_path"], trust_bundle_path=race_gate["trust_path"],
+            )
+        manifest_path.write_bytes(original_manifest)
+        self.assertFalse(race_output.exists())
         failed_output = self.root / "hash-mismatch"
         failed_gate = write_signed_gate(
             self.root, signal_path=signal_path, metadata_path=metadata_path,

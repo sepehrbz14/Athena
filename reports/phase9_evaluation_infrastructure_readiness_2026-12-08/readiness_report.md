@@ -43,6 +43,13 @@ protocol owner, VM verifier, M3 attestor, M4 attestor, and one-run authorizer,
 rooted in a separately stored and launcher-pinned trust bundle. No such trust
 bundle or evidence bundle was supplied.
 
+The final audit added two fail-closed controls: the replay compares the exact
+original manifest and all three ingested data hashes with the bytes bound at
+preflight, and it atomically consumes each signed one-run authorization in an
+independently attested external WORM ledger before ingestion. A used marker
+blocks reuse; an interrupted run burns its authorization and needs a new signed
+evaluation ID. The readiness check does not consume authorization.
+
 ## Isolation and M3/M4
 
 No restricted Linux VM was provisioned or independently verified in this
@@ -86,11 +93,17 @@ system is required to proceed.
 - Python syntax compilation passed for the new readiness module, replay gate
   integration, fixtures, and tests.
 - All three new JSON schemas parse successfully; `git diff --check` passed.
-- Focused unittest execution is **blocked before tests run** because the local
-  Python 3.13 environment has no `cryptography` package. Installation of the
-  declared dependencies failed when the configured network proxy refused the
-  connection (`WinError 10061`). No local test pass is claimed.
-- CI has not yet been triggered or verified for this working tree.
+- `cryptography>=42,<47` is declared as a runtime dependency in `pyproject.toml`;
+  the CI install command `python -m pip install -e ".[test]"` includes it.
+  Local Python 3.13 lacks `cryptography` and `pytest`. Direct installation of
+  `cryptography` and the editable package failed because the configured network
+  proxy refused connections (`WinError 10061`).
+- The complete-suite attempt before the final two audit safeguards reported
+  167 discovered tests, 165 passing and 2 import errors caused by missing
+  `cryptography`. The expanded suite has not been fully rerun because that
+  dependency remains unavailable. No all-tests-passed claim is made.
+- CI was not triggered or verified: `git push origin codex/phase9-gap-aware-replay`
+  failed because the host could not resolve `github.com`.
 - No Linux isolation claim is made. No historical replay, M3 evaluation, M4
   qualification, prospective holdout access, or trading integration was run.
 

@@ -58,6 +58,7 @@ class EvaluationReadinessTests(unittest.TestCase):
         self.mock_pins.start()
         self.env = patch.dict(os.environ, {
             readiness.TRUST_HASH_ENV: self.gate["trust_hash"],
+            readiness.AUTHORIZATION_LEDGER_ENV: str(self.gate["authorization_ledger"]),
             "ATHENA_RESTRICTED_VM_VERIFIED": "1",
             "ATHENA_RESTRICTED_VM_IMAGE_DIGEST": "sha256:" + "1" * 64,
             "ATHENA_RESTRICTED_VM_INSTANCE_ID": "synthetic-vm-01",
@@ -98,6 +99,8 @@ class EvaluationReadinessTests(unittest.TestCase):
         output = result.as_dict()
         self.assertFalse(output["evaluation_started"])
         self.assertFalse(output["holdout_accessed"])
+        self.assertIn("ONE_RUN_AUTHORIZATION_UNUSED", [row["code"] for row in output["checks"]])
+        self.assertEqual(list(self.gate["authorization_ledger"].iterdir()), [])
         self.assertEqual(frozen, {p: p.read_bytes() for p in frozen})
         self.assertFalse(Path(self.gate["request"]["output_path"]).exists())
 
@@ -108,6 +111,33 @@ class EvaluationReadinessTests(unittest.TestCase):
         self.assertEqual(result.status, "NO_GO")
         self.assertIn("INPUT_PRESENT_INPUT_MANIFEST", result.blockers)
         self.assertIn("ORIGINAL_MANIFEST_VALID", result.blockers)
+
+    def test_consumed_exact_authorization_is_not_ready_for_reuse(self):
+        marker_hash = readiness.consume_one_run_authorization(
+            readiness.sha256(readiness.canonical_json(self.gate["request"])),
+            self.gate["request"]["evaluation_id"], self.gate["request"]["source_commit"],
+            Path(readiness.__file__).resolve().parents[1],
+            expected_ledger_locator=str(self.gate["authorization_ledger"].resolve()),
+        )
+        self.assertEqual(len(marker_hash), 64)
+        result = self._check()
+        self.assertEqual(result.status, "NO_GO")
+        self.assertIn("ONE_RUN_AUTHORIZATION_UNUSED", result.blockers)
+
+    def test_consumption_rejects_ledger_path_changed_after_preflight(self):
+        with self.assertRaises(OSError):
+            readiness.consume_one_run_authorization(
+                readiness.sha256(readiness.canonical_json(self.gate["request"])),
+                self.gate["request"]["evaluation_id"], self.gate["request"]["source_commit"],
+                Path(readiness.__file__).resolve().parents[1],
+                expected_ledger_locator=str(self.root / "different-ledger"),
+            )
+
+    def test_missing_external_authorization_ledger_fails_closed(self):
+        with patch.dict(os.environ, {readiness.AUTHORIZATION_LEDGER_ENV: str(self.root / "absent-ledger")}):
+            result = self._check()
+        self.assertEqual(result.status, "NO_GO")
+        self.assertIn("ONE_RUN_AUTHORIZATION_UNUSED", result.blockers)
 
     def test_unpinned_or_wrong_external_trust_bundle_fails_closed(self):
         result = check_readiness(
