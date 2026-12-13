@@ -1,23 +1,23 @@
 # Athena Evaluation Infrastructure Readiness
 
 **Assessment:** 2026-12-13
-**Code baseline assessed:** `codex/phase9-gap-aware-replay` at `9054d85965d0b53d84354541a41bdf63c203634b`
+**Code baseline assessed:** `codex/phase9-gap-aware-replay` at `231653d35641b5a8380778bc93fe50f08755e44c`
 **Recommendation:** **NO-GO**
 **Evaluation/holdout activity:** none; readiness is a non-executing preflight.
 
 ## Outcome
 
-The final gate preflight ran at the clean source commit above. Its machine result
-is [the final readiness JSON](readiness_run_final/readiness.json) and its human
-report is [the final readiness report](readiness_run_final/readiness.md); the
-canonical request is [preflight_request_final.json](preflight_request_final.json).
+The latest gate preflight ran at the clean source commit above. Its machine result
+is [the delivery readiness JSON](readiness_run_delivery/readiness.json) and its
+human report is [the delivery readiness report](readiness_run_delivery/readiness.md);
+the canonical request is [preflight_request_delivery.json](preflight_request_delivery.json).
 It produced **NO-GO**, with 28 checks and 19 blocked checks. Frozen data hashes,
 strict-policy configuration digest, gap-report hash, clean source revision, and
 exclusive output check passed. The original manifest, external trust/role
 signatures, one-run WORM ledger, isolation evidence, M3/M4 evidence, and exact
 authorization were absent. `evaluation_started=false` and
 `holdout_accessed=false`. The report binds source commit
-`9054d85965d0b53d84354541a41bdf63c203634b` with a clean worktree.
+`231653d35641b5a8380778bc93fe50f08755e44c` with a clean worktree.
 
 ## Provenance
 
@@ -92,23 +92,36 @@ system is required to proceed.
 
 ## Verification and limitations
 
-- Python syntax compilation passed for the new readiness module, replay gate
-  integration, fixtures, and tests.
-- All three new JSON schemas parse successfully; `git diff --check` passed.
-- `cryptography>=42,<47` is declared as a runtime dependency in `pyproject.toml`;
-  the CI install command `python -m pip install -e ".[test]"` includes it.
-  Local Python 3.13 lacks `cryptography` and `pytest`. Direct installation of
-  `cryptography` and the editable package failed because the configured network
-  proxy refused connections (`WinError 10061`).
-- The complete-suite attempt on the final code reported 167 discovered tests,
-  165 passing and 2 import errors caused by missing `cryptography` (the
-  readiness test module and the replay integration test). No all-tests-passed
-  claim is made.
+- `cryptography>=42,<47` is declared in `pyproject.toml`; CI installs it through
+  `python -m pip install -e ".[test]"`. The successful run executed
+  `python -m unittest discover -s tests -v`: **182 tests passed** on both
+  Ubuntu and Windows with Python 3.13 in [CI run 49112550128](https://github.com/sepehrbz14/Athena/actions/runs/49112550128).
+  [Ubuntu job](https://github.com/sepehrbz14/Athena/actions/runs/49112550128/job/151075470438)
+  and [Windows job](https://github.com/sepehrbz14/Athena/actions/runs/49112550128/job/151075470678)
+  both passed dependency installation and the complete regression step.
+- The local Python 3.13.0 environment did not have `cryptography`. The exact
+  install command `python -m pip install "cryptography>=42,<47"` failed because
+  the configured package proxy refused connections (`WinError 10061`). The
+  local complete-suite attempt (`python -m unittest discover -s tests -v`)
+  therefore reported 167 discovered tests and 5 errors: the missing crypto
+  import plus four existing paper-runner atomic-rename tests blocked by this
+  host's sandboxed temporary-volume rename behavior. CI, using the declared
+  dependency and runner-managed temporary storage, discovered and passed all
+  182 tests; no crypto tests were mocked, skipped, or weakened.
+- The final CI review found and fixed a keyword mismatch in one-run authorization
+  consumption, moved CI temporary fixtures outside the repository so external
+  trust/ledger path protections are exercised correctly, and corrected tests to
+  assert the actual fail-closed reasons. `py_compile` and `git diff --check`
+  passed for the final source changes.
 - The requested starting commit `8625090b638e918105490884158d3b0f29ece1e0`
   was verified on the intended feature branch. The remote branch had a
   duplicate-base commit with identical tree content, so only the three local
   readiness commits were rebased onto it; no remote work was overwritten.
-  The resulting branch head is `9054d85965d0b53d84354541a41bdf63c203634b`.
+  The completed implementation is pushed to
+  `codex/phase9-gap-aware-replay`; the final branch commit is reported in the
+  delivery handoff. The readiness result intentionally records source code
+  baseline `231653d35641b5a8380778bc93fe50f08755e44c`; only this report package
+  was added afterward.
 - No Linux isolation claim is made. No historical replay, M3 evaluation, M4
   qualification, prospective holdout access, or trading integration was run.
 
@@ -123,6 +136,31 @@ every gate result. Only with `READY` and a separately signed one-run authorizati
 may the existing Phase 9 command be launched inside that verified VM. The
 command and required inputs are recorded in the procedure; default policy stays
 `strict-continuity.v1`.
+
+## Actions required before GO
+
+1. The frozen-data custodian must recover the original authenticated manifest
+   and capture-approval linkage, or formally attest that no authenticated copy
+   remains. A protocol owner must then decide whether the frozen admission rule
+   permits any path forward if recovery is impossible.
+2. The protocol owner must sign the gap-policy decision for this exact dataset.
+   `strict-continuity.v1` stays the default but rejects the observed 96-interval
+   gap; any eventual replay of this stream therefore needs explicit approval of
+   `flat-account-continuation.v1` and its conditional-result disclosure.
+3. The infrastructure owner must provision the restricted offline Linux VM;
+   an independent verifier must run the adversarial suite and archive signed,
+   immutable VM and evidence-retention results.
+4. M3 and M4 owners must provide their exact signed readiness and statistical
+   prerequisites. M4 remains research-only; its approved bound amendment does
+   not itself authorize qualification.
+5. After items 1–4, the evaluation authorizer must sign one unique evaluation
+   ID, scope, request hash, and gap policy. The external trust root and
+   attested WORM authorization ledger must be independently pinned. Only then
+   can a fresh preflight be reviewed and the one-run replay invoked.
+
+`READY` is a non-executing preflight result. It cannot replace the signed
+authorization, and the replay consumes that authorization once before opening
+the frozen ingestion pipeline.
 
 **Final recommendation: NO-GO.** The readiness gate is now available to prevent
 an invalid run from starting, but it correctly refuses current prerequisites.
