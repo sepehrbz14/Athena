@@ -24,17 +24,23 @@ jobs:
         run: python -m pip install -e ".[test]"
       - name: Prepare temporary directory
         shell: pwsh
-        run: New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'athena-ci-temp') | Out-Null
+        run: |
+          $workspace = (Resolve-Path $env:GITHUB_WORKSPACE).Path
+          $workspaceDrive = [System.IO.Path]::GetPathRoot($workspace)
+          $tempPath = [System.IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $workspace) 'athena-ci-temp'))
+          if ([System.IO.Path]::GetPathRoot($tempPath) -ne $workspaceDrive) { throw 'CI temp directory must share the workspace volume' }
+          New-Item -ItemType Directory -Force -Path $tempPath | Out-Null
+          "ATHENA_CI_TEMP=$tempPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Run complete regression suite
         env:
-          ATHENA_SYNTHETIC_ACCEPTANCE_ARTIFACT_DIR: ${{ runner.temp }}/synthetic-acceptance-artifacts
-          TEMP: ${{ runner.temp }}/athena-ci-temp
-          TMP: ${{ runner.temp }}/athena-ci-temp
-          TMPDIR: ${{ runner.temp }}/athena-ci-temp
+          ATHENA_SYNTHETIC_ACCEPTANCE_ARTIFACT_DIR: ${{ env.ATHENA_CI_TEMP }}/synthetic-acceptance-artifacts
+          TEMP: ${{ env.ATHENA_CI_TEMP }}
+          TMP: ${{ env.ATHENA_CI_TEMP }}
+          TMPDIR: ${{ env.ATHENA_CI_TEMP }}
         run: python -m unittest discover -s tests -v
       - name: Publish synthetic acceptance artifacts
         uses: actions/upload-artifact@v4
         with:
           name: synthetic-acceptance-${{ matrix.os }}
-          path: ${{ runner.temp }}/synthetic-acceptance-artifacts
+          path: ${{ env.ATHENA_CI_TEMP }}/synthetic-acceptance-artifacts
           if-no-files-found: error
