@@ -342,6 +342,85 @@ class PortfolioPaperReplayTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         self.assertIn("--input-manifest", completed.stdout)
 
+    def test_signed_synthetic_replay_executes_and_publishes_completed_trade(self):
+        """End-to-end synthetic readiness, authorization, fill, exit, and report."""
+        signal_path = self.root / "trade-signals.csv"
+        metadata_path = self.root / "trade-metadata.json"
+        candle_path = self.root / "trade-candles.csv"
+        manifest_path = self.root / "trade-input-manifest.json"
+        signal_path.write_text(
+            "signal_id,timestamp,available_at,strategy,direction,confidence,ensemble_selected,reference_price,stop_price,take_profit,forward_outcomes\n"
+            '1,2025-01-01T00:00:00Z,2025-01-01T00:15:00Z,synthetic,long,0.8,true,100,90,130,"{}"\n',
+            encoding="utf-8",
+        )
+        candles = [
+            ("2025-01-01T00:00:00Z", 100, 101, 99, 100, 1000),
+            ("2025-01-01T00:15:00Z", 100, 101, 99, 100, 1000),
+            ("2025-01-01T00:30:00Z", 100, 132, 99, 130, 1000),
+            ("2025-01-01T00:45:00Z", 130, 131, 129, 130, 1000),
+        ]
+        candle_path.write_text(
+            "timestamp,open,high,low,close,volume\n" + "".join(
+                f"{stamp},{open_},{high},{low},{close},{volume}\n"
+                for stamp, open_, high, low, close, volume in candles
+            ),
+            encoding="utf-8",
+        )
+        metadata_path.write_text(json.dumps({"signals": 1, "candles": len(candles)}), encoding="utf-8")
+        sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
+        manifest_path.write_text(json.dumps({
+            "schema_version": "athena.frozen-signal-input-manifest.v1",
+            "signal_schema_version": "athena.frozen_signal_csv.v1",
+            "metadata_schema_version": "athena.frozen-signal-capture-metadata.v1",
+            "candle_schema_version": "athena.ohlcv.csv.v1",
+            "candle_interval_minutes": 15,
+            "signals_sha256": sha(signal_path), "metadata_sha256": sha(metadata_path),
+            "candles_sha256": sha(candle_path),
+        }), encoding="utf-8")
+
+        from evaluation_readiness_fixtures import write_signed_gate
+        from crypto_bot import evaluation_readiness
+        output_path = self.root / "signed-completed-trade"
+        gate = write_signed_gate(
+            self.root, signal_path=signal_path, metadata_path=metadata_path,
+            candles_path=candle_path, input_manifest_path=manifest_path,
+            output_path=output_path,
+        )
+        source_before = {path: path.read_bytes() for path in
+                         (signal_path, metadata_path, candle_path, manifest_path)}
+        with (patch.dict(os.environ, {
+                 evaluation_readiness.TRUST_HASH_ENV: gate["trust_hash"],
+                 evaluation_readiness.AUTHORIZATION_LEDGER_ENV: str(gate["authorization_ledger"]),
+                 "ATHENA_RESTRICTED_VM_VERIFIED": "1",
+                 "ATHENA_RESTRICTED_VM_IMAGE_DIGEST": "sha256:" + "1" * 64,
+                 "ATHENA_RESTRICTED_VM_INSTANCE_ID": "synthetic-vm-01",
+             }),
+             patch.object(evaluation_readiness, "_source_state",
+                          return_value=(gate["request"]["source_commit"], False)),
+             patch.object(evaluation_readiness.sys, "platform", "linux"),
+             patch.object(evaluation_readiness, "FROZEN_INPUT_HASHES", {
+                 "signals": sha(signal_path), "metadata": sha(metadata_path),
+                 "candles": sha(candle_path),
+             })):
+            outcome = replay_frozen_signal_files(
+                signal_csv_path=signal_path, metadata_path=metadata_path,
+                candle_csv_path=candle_path, input_manifest_path=manifest_path,
+                output_path=output_path,
+                readiness_request_path=gate["request_path"],
+                gate_evidence_path=gate["evidence_path"], trust_bundle_path=gate["trust_path"],
+            )
+
+        self.assertEqual(len(outcome.simulation.trades), 1)
+        self.assertGreater(abs(outcome.simulation.trades[0].net_pnl), 0)
+        self.assertEqual(source_before, {path: path.read_bytes() for path in source_before})
+        self.assertTrue((outcome.report_path / "manifest.json").is_file())
+        self.assertEqual(len(list(gate["authorization_ledger"].glob("*.consumed.json"))), 1)
+        report = json.loads((outcome.report_path / "manifest.json").read_text())
+        self.assertEqual(report["replay"]["context"]["evaluation_readiness"]["status"], "READY")
+        self.assertEqual(report["replay"]["context"]["selected_signal_count"], 1)
+        for name, digest in report["files_sha256"].items():
+            self.assertEqual(hashlib.sha256((outcome.report_path / name).read_bytes()).hexdigest(), digest)
+
     def test_frozen_input_integration_verifies_hashes_and_preserves_source_bytes(self):
         signal_path = self.root / "signals.csv"
         metadata_path = self.root / "metadata.json"
