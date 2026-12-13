@@ -1,7 +1,7 @@
 # Athena Evaluation Infrastructure Readiness
 
 **Assessment:** 2026-12-13
-**Code baseline assessed:** `codex/phase9-gap-aware-replay` at `5659b16803213dec694a0629a4507c9595169173`
+**Code baseline assessed:** `codex/phase9-gap-aware-replay` at `9054d85965d0b53d84354541a41bdf63c203634b`
 **Recommendation:** **NO-GO**
 **Evaluation/holdout activity:** none; readiness is a non-executing preflight.
 
@@ -16,7 +16,8 @@ strict-policy configuration digest, gap-report hash, clean source revision, and
 exclusive output check passed. The original manifest, external trust/role
 signatures, one-run WORM ledger, isolation evidence, M3/M4 evidence, and exact
 authorization were absent. `evaluation_started=false` and
-`holdout_accessed=false`.
+`holdout_accessed=false`. The report binds source commit
+`9054d85965d0b53d84354541a41bdf63c203634b` with a clean worktree.
 
 ## Provenance
 
@@ -103,13 +104,11 @@ system is required to proceed.
   165 passing and 2 import errors caused by missing `cryptography` (the
   readiness test module and the replay integration test). No all-tests-passed
   claim is made.
-- CI was not triggered or verified: `git push origin codex/phase9-gap-aware-replay`
-  failed because the host could not resolve `github.com`.
 - The requested starting commit `8625090b638e918105490884158d3b0f29ece1e0`
-  was verified on the intended feature branch. Follow-up commit
-  `5659b16803213dec694a0629a4507c9595169173` adds the final audit safeguards.
-  Both are local; GitHub publication and CI remain blocked by unavailable
-  network/DNS in this environment.
+  was verified on the intended feature branch. The remote branch had a
+  duplicate-base commit with identical tree content, so only the three local
+  readiness commits were rebased onto it; no remote work was overwritten.
+  The resulting branch head is `9054d85965d0b53d84354541a41bdf63c203634b`.
 - No Linux isolation claim is made. No historical replay, M3 evaluation, M4
   qualification, prospective holdout access, or trading integration was run.
 

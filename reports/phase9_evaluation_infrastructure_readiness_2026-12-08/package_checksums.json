@@ -1,14 +1,14 @@
 {
   "assessment_date": "2026-12-13",
   "files": {
-    "preflight_request_final.json": "ccc0e374668566b290a9ba41828d049667f5a84e99f03dc03329261923add26c",
+    "preflight_request_final.json": "71e4c072dcd0771b8739e6efa38d97ff04c7033a5f1db8c445b7a5cd10cfa8a8",
     "preflight_request_no_go.json": "752a7507f2c25d28c7ab6ebab1e111485dece24819c2b350e928c31bb8803682",
     "readiness_procedure.md": "f87b3bb170bdc27332af28a535b94381fe69727f5059fc8cd9286d9c45e8879b",
-    "readiness_report.md": "912f1ce3cd1bcc9ee13ac50beb22e13fd328022f4076edaea1b40db2a501aba7",
+    "readiness_report.md": "db8e671451dfaaf5494793887d3fe2bc07b4239ffb708e140ee816b29710b2ff",
     "readiness_run_001/readiness.json": "5686059dc51d9e19544b465c30e1f09fd3c8439719d092b59d06ce8952afbf39",
     "readiness_run_001/readiness.md": "5ed510d00e0e7c3217f4818af497f7aede36846f40236b413009a51960e8153f",
-    "readiness_run_final/readiness.json": "2934055b703c477d57e05343071dbe428ba4c42d4cca7260e869da37a70dd9fb",
-    "readiness_run_final/readiness.md": "7910f99130f033d79121ada0ff8528ebea0bb72ee1934b5674948ef5f99fc18f"
+    "readiness_run_final/readiness.json": "5af7eefd16658b1a716bdb35752a3669e1f7c2b001bce5680d2339e7a15ee6c4",
+    "readiness_run_final/readiness.md": "492bb338b6116def42b838ed950401475187cf23bcc966422bde00b84bab7e24"
   },
   "schema_version": "athena.readiness-package-checksums.v1"
 }
