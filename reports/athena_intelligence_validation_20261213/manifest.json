@@ -6,11 +6,11 @@
     "volatility targets overlap and are not independent; moving-block intervals do not remove regime nonstationarity"
   ],
   "outputs": {
-    "condition_stratified_metrics.csv": "d17b63bae5e54eb889933b9606655152b71cde21b196b7ffe6bc9b2a56b98183",
-    "regime_outputs_daily.csv": "b1bf38443806b6fc8201c0800a9877c31cdcfa0eef9494a8d1b2f3e844e89768",
-    "regime_threshold_sensitivity.csv": "ccb33f2422ed3c692b91bf3e6b7b51491e23f14b9816930c75836b32b81da452",
-    "state_durations.csv": "b4431e904afd4e0907bf01fe43a3652792746362a290ec2b700a25767844911a",
-    "volatility_forecasts.csv": "53a73f7970ace282a02740509b75baab055422bd2bb5f8924832f8d5a3b25318"
+    "condition_stratified_metrics.csv": "710fa964f34ad04d3ddd9926556deb050b3ac7cd0fed46fbbad3eb8d97b31b7e",
+    "regime_outputs_daily.csv": "b47a6e9c90e3f50a9c763b39a22496700b698514583ef49f7171f99358d10349",
+    "regime_threshold_sensitivity.csv": "643549f21ba26c9bb51e4c140efa29dbdbf50eb7fe51c6876928fa707beea814",
+    "state_durations.csv": "81d8eb23339234416fdc78cca6e8d5fe1c4146169b440f701c845393d8fd2129",
+    "volatility_forecasts.csv": "e09e7cab1658c9e5c0620b5a83561ebbb2ddf913286f0c9eb8a2a70cb1272544"
   },
   "regime": {
     "agreement_with_statistical_baseline": 0.053696819496076,

@@ -128,28 +128,28 @@ def main():
             row={"as_of":reg.as_of.isoformat(),"available_at":reg.available_at.isoformat(),"horizon_minutes":h,"regime":label,"market_condition":condition_label(hist),"market_condition_baseline":base,"market_bucket":"development" if i<split_origin else "validation","realized_variance":rv,"ewma_variance":ev*bars,"rolling_1d_variance":roll*bars,"naive_last_horizon_variance":naive*bars}
             score_rows[h].append(row)
     with (args.output/"regime_outputs_daily.csv").open("w",newline="",encoding="utf-8") as f:
-        w=csv.DictWriter(f,fieldnames=predictions[0].keys());w.writeheader();w.writerows(predictions)
+        w=csv.DictWriter(f,fieldnames=predictions[0].keys(),lineterminator="\n");w.writeheader();w.writerows(predictions)
     with (args.output/"volatility_forecasts.csv").open("w",newline="",encoding="utf-8") as f:
-        cols=list(next(iter(score_rows.values()))[0].keys());w=csv.DictWriter(f,fieldnames=cols);w.writeheader();[w.writerow(r) for h in HORIZONS for r in score_rows[h]]
+        cols=list(next(iter(score_rows.values()))[0].keys());w=csv.DictWriter(f,fieldnames=cols,lineterminator="\n");w.writeheader();[w.writerow(r) for h in HORIZONS for r in score_rows[h]]
     valid={str(h):metrics([r for r in score_rows[h] if r["market_bucket"]=="validation"]) for h in HORIZONS}
     development={str(h):metrics([r for r in score_rows[h] if r["market_bucket"]=="development"]) for h in HORIZONS}
     stratified=stratified_metrics([r for values in score_rows.values() for r in values])
     with (args.output/"condition_stratified_metrics.csv").open("w",newline="",encoding="utf-8") as f:
         fields=["horizon_minutes","condition","estimator","n","rmse_variance","mae_variance","qlike","uncertainty"]
-        w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(stratified)
+        w=csv.DictWriter(f,fieldnames=fields,lineterminator="\n");w.writeheader();w.writerows(stratified)
     durations=[]
     for r in predictions:
         if not durations or durations[-1]["state"]!=r["primary"]: durations.append({"state":r["primary"],"start":r["as_of"],"end":r["as_of"],"origins":1})
         else: durations[-1]["end"]=r["as_of"];durations[-1]["origins"]+=1
     duration_summary={k:{"episodes":sum(d["state"]==k for d in durations),"median_daily_origins":(sorted(d["origins"] for d in durations if d["state"]==k)[(sum(d["state"]==k for d in durations)-1)//2] if any(d["state"]==k for d in durations) else None)} for k in LABELS}
     with (args.output/"state_durations.csv").open("w",newline="",encoding="utf-8") as f:
-        w=csv.DictWriter(f,fieldnames=["state","start","end","origins"]);w.writeheader();w.writerows(durations)
+        w=csv.DictWriter(f,fieldnames=["state","start","end","origins"],lineterminator="\n");w.writeheader();w.writerows(durations)
     sensitivity=[]
     for threshold in (.25,.35,.45,.60,.75):
         reassigned=[max((r["p_"+k],k) for k in LABELS[:-1])[1] if max(r["p_"+k] for k in LABELS[:-1])>=threshold else "transition" for r in predictions]
         sensitivity.append({"confidence_threshold":threshold,"transition_count":sum(x=="transition" for x in reassigned),"transition_fraction":sum(x=="transition" for x in reassigned)/len(reassigned)})
     with (args.output/"regime_threshold_sensitivity.csv").open("w",newline="",encoding="utf-8") as f:
-        w=csv.DictWriter(f,fieldnames=sensitivity[0].keys());w.writeheader();w.writerows(sensitivity)
+        w=csv.DictWriter(f,fieldnames=sensitivity[0].keys(),lineterminator="\n");w.writeheader();w.writerows(sensitivity)
     payload={"source":{"path":str(args.input.resolve()),"sha256":sha(args.input),"rows":n,"market":"Binance USD-M BTCUSDT perpetual","interval":"15m","reference_features_used":False,"funding_used":False},"split":{"method":"chronological 70/30 by candle index; origins daily; horizon outcomes start with the first return after available_at","split_candle_index":split,"first_validation_origin_index":split_origin},"regime":{"classification_quality_claim":"not measurable without independently defined ground-truth labels","total_output_counts":counts,"transition_fraction":counts["transition"]/len(predictions),"daily_transition_count":transitions,"state_duration_summary":duration_summary,"confidence_threshold_sensitivity":"regime_threshold_sensitivity.csv","agreement_with_statistical_baseline":mean(agreements) if agreements else None,"interpretation":"descriptive stability and baseline agreement, not accuracy or future-market prediction"},"volatility":{"target":"sum of squared log returns strictly after available_at","horizons_minutes":HORIZONS,"development_metrics":development,"validation_metrics":valid,"condition_metrics":"condition_stratified_metrics.csv; conditions use only trailing 7d/1d observations available at origin","metrics":"variance RMSE/MAE and QLIKE; lower is better"},"limitations":["daily origin sampling; no intraday evaluation","regime states have no objective ground truth; agreement is not classification accuracy","reference series excluded due gaps; funding excluded due calc_time uncertainty","volatility targets overlap and are not independent; moving-block intervals do not remove regime nonstationarity"]}
     payload["outputs"]={name:sha(args.output/name) for name in ("regime_outputs_daily.csv","volatility_forecasts.csv","condition_stratified_metrics.csv","state_durations.csv","regime_threshold_sensitivity.csv")}
     (args.output/"manifest.json").write_text(json.dumps(payload,indent=2,sort_keys=True)+"\n",encoding="utf-8")
