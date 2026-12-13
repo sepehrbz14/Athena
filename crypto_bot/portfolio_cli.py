@@ -460,7 +460,10 @@ def _build_artifacts(result, config, input_sha, configuration_sha,
             fill_price = trade.exit_price
             quantity = trade.quantity
             fee = trade.exit_fee
-            slippage = float(normalized["slippage_cost"])
+            # A fill row is a per-fill record. Trade-level combined slippage
+            # remains in trade_history.csv and summary.json.
+            raw_price_value = float(detail.get("raw_price", trade.exit_price))
+            slippage = abs(float(trade.exit_price) - raw_price_value) * trade.quantity
         if event.event_type == "ENTRY_FILL":
             raw_price = bars_by_time.get((event.instrument_id, event.timestamp))
             if raw_price is None:

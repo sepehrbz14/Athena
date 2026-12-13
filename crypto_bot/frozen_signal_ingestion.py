@@ -224,10 +224,15 @@ def _source_revision() -> tuple[str, bool, str]:
 
     try:
         commit = git("rev-parse", "HEAD")
-        dirty = bool(git("status", "--porcelain", "--untracked-files=all"))
+        # Report whether the ingestion implementation itself differs from
+        # HEAD. Unrelated generated inputs/reports in the caller's checkout do
+        # not make this module dirty.
+        dirty = bool(git("status", "--porcelain", "--", str(Path(__file__).resolve().relative_to(_REPOSITORY_ROOT))))
     except (OSError, subprocess.CalledProcessError) as exc:
         raise FrozenSignalInputError("cannot establish the ingestion source Git revision") from exc
-    source_digest = _sha256(Path(__file__).read_bytes())
+    # Match the cross-platform source hash policy used by portfolio reports;
+    # Windows checkout CRLF must not produce a different module digest.
+    source_digest = _sha256(Path(__file__).read_bytes().replace(b"\r\n", b"\n"))
     return commit, dirty, source_digest
 
 

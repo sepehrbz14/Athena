@@ -79,6 +79,26 @@ class PortfolioCliTests(unittest.TestCase):
             {p.name: p.read_bytes() for p in second.iterdir()},
         )
 
+    def test_fill_slippage_is_per_fill_and_reconciles_to_trade_total(self):
+        output = run_portfolio_cli(self.input_path, self.root / "slippage-report")
+        import csv
+        with (output / "fills.csv").open(newline="", encoding="utf-8") as stream:
+            fills = list(csv.DictReader(stream))
+        with (output / "trade_history.csv").open(newline="", encoding="utf-8") as stream:
+            trades = list(csv.DictReader(stream))
+        entry = next(row for row in fills if row["event_type"] == "ENTRY_FILL")
+        exit_fill = next(row for row in fills if row["event_type"] == "POSITION_CLOSED")
+        per_fill = [
+            abs(float(row["fill_price"]) - float(row["raw_price"])) * float(row["quantity"])
+            for row in (entry, exit_fill)
+        ]
+        self.assertAlmostEqual(float(entry["slippage_usdt"]), per_fill[0], places=10)
+        self.assertAlmostEqual(float(exit_fill["slippage_usdt"]), per_fill[1], places=10)
+        self.assertAlmostEqual(sum(per_fill), float(trades[0]["slippage_cost"]), places=10)
+        self.assertAlmostEqual(
+            float(exit_fill["slippage_usdt"]), per_fill[1], places=10,
+        )  # exit row contains no entry cost to double-count
+
     def test_existing_output_is_never_overwritten(self):
         output = self.root / "prior"
         output.mkdir()
