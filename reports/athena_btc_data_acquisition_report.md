@@ -40,6 +40,10 @@ The existing market-identity-unknown research CSVs remain separate and unmodifie
 
 Run `python tools/acquire_btc_market_data.py --output "G:\Athena's Datasets\binance_usdm_btcusdt_20261213"` from the repository checkout. The downloader is resumable, preserves source ZIP/checksum bytes, verifies publisher SHA-256, parses archives as streams, records unavailable archive objects, and writes normalized data and reports. The G: package README has file layout and detailed per-series counts. Package checksums are in `checksums.sha256`; schema validation of `manifests/manifest.json` passed against `reports/athena_ai_data_schemas/athena2_market_data_manifest.v1.schema.json`.
 
+## CI verification
+
+GitHub Actions run [49134390351](https://github.com/sepehrbz14/Athena/actions/runs/49134390351) completed on commit `62cdf8fe072f3f783caa8bd21dc403e14aa44ce5` on both Ubuntu and Windows with Python 3.13. Dependency installation, runner temporary-directory preparation, the complete regression suite, and synthetic acceptance artifact publication all succeeded on both platforms. The published artifacts are [Ubuntu](https://github.com/sepehrbz14/Athena/actions/runs/49134390351/artifacts/16684417989) (artifact ID `16684417989`, SHA-256 `f36a618516f426c691d56055a86fee339d4b12b4768acecdfd3749e44e297630`) and [Windows](https://github.com/sepehrbz14/Athena/actions/runs/49134390351/artifacts/16684497334) (artifact ID `16684497334`, SHA-256 `1ba8f20b9604a4544371b034713d269a269313d65f5078fc310299873f8c3e90`). These acceptance artifacts are test outputs and are separate from the BTC market-data package.
+
 ## Remaining limitations
 
 1. Binance eligibility restrictions prevented official REST reconciliation of funding `calc_time`; settlement timestamp equivalence remains unresolved.
