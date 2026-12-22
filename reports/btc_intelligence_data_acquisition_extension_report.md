@@ -31,3 +31,8 @@ The first command preserves archive bytes and checks each publisher checksum bef
 ## Provenance separation and recommendation
 
 The extension is ordinary acquired research data and is not a restricted prospective holdout. No restricted data was searched or accessed. The old dataset remains unchanged; development/previous validation rows remain identifiable by their original source and commit. This extension covers only three months, so the frozen independent-volatility experiment **cannot begin**. Obtain at least nine more complete consecutive months (September 2026 through August 2027 total) before reassessing the time-coverage gate, and still require at least 100 high-volatility validation origins under the frozen minimum. Continue to report inconclusive condition strata if that count is not met. Do not treat this three-month extension as a new evaluation split.
+
+
+## Maintenance and independent backup (2026-12-22)
+
+Both this package and the original BTC package were copied to D: and passed full package-manifest, source-to-backup, and restore-to-new-location SHA-256 checks. The complete file counts were 15/15 for this extension and 811/811 for the original package. See [the consolidated data-maintenance report](btc_independent_validation_data_maintenance_20261222.md) for backup paths, recovery instructions, cumulative acquisition commands, and the unchanged 3/12-month gate. No complete December archive was included.
