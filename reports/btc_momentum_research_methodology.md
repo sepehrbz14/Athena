@@ -42,7 +42,7 @@ For 15-minute close-to-close log returns `r_t = ln(C_t/C_(t-1))`, calculate trai
 - Directional efficiency: `E_L = abs(R_L) / sum(abs(r_t))`, with zero if the denominator is zero.
 - Directional persistence `P_L`: fraction of returns whose sign matches `sign(R_L)`; use 0.5 when `R_L=0`.
 - Momentum acceleration: for short window S and long window L, `A_(S,L) = (R_S - (S/L)R_L) / sqrt(Q_L)`, with zero if `Q_L=0`. This is the short-window excess over the long-window per-bar rate, on the long-window realized scale.
-- Multi-timeframe agreement: fraction of the 1d, 3d, 7d, and 30d cumulative-return signs matching the 7d sign; report zero-neutral handling explicitly.
+- Multi-timeframe agreement: fraction of the 1d, 3d, 7d, and 30d cumulative-return signs matching the 7d sign. Zero-return windows are excluded from the denominator; if the 7d reference is zero or all windows are neutral, agreement is zero.
 
 All are point-in-time descriptors, not forecasts or calibrated probabilities. No feature uses funding or the uncertain reference series.
 
@@ -75,7 +75,7 @@ All feature transformations and any fitted thresholds are training-fold only.
 
 ### Persistence task
 
-Compare training-fold prevalence, a causal trailing-efficiency baseline (persistent when current `E_H` is at/above the training-fold median of trailing efficiency), and the same fixed regularized logistic feature model fitted to future persistence labels.
+Compare training-fold prevalence, a causal trailing-efficiency baseline (persistent when current `E_H` is at/above the training-fold median of trailing efficiency), and the same fixed regularized logistic feature model fitted to future persistence labels. The future-efficiency label cutoff and trailing-efficiency predictor cutoff are each fitted separately on training data and both are stored.
 
 ### Deterioration task
 
@@ -96,7 +96,7 @@ For volatility strata, use trailing 1d RMS at origin and training-fold 10th/90th
 Report per task, horizon, fold, and pooled out-of-fold predictions:
 
 - Sample count, class prevalence, confusion matrix, accuracy, balanced accuracy, per-class precision/recall, macro-F1, and Brier/log loss/ECE for probability-producing models.
-- ROC-AUC only when both classes have at least 100 examples; otherwise mark unavailable. Probability calibration uses 10 equal-width confidence bins and reports bin counts; no calibrated score is claimed for deterministic hard-label baselines.
+- ROC-AUC only when both classes have at least 100 examples; otherwise mark unavailable. Report AUC per fold only: fold-fitted probabilities are not assumed comparable across separate models, so pooled cross-fold AUC is unavailable. Probability calibration uses 10 equal-width confidence bins and reports bin counts; no calibrated score is claimed for deterministic hard-label baselines.
 - For persistence/deterioration, report event prevalence and sensitivity/recall, precision, specificity, and balanced accuracy; don't infer validity from class balance.
 - Report fold/year metrics, causal condition metrics, lookback sensitivity, and feature/state counts.
 
