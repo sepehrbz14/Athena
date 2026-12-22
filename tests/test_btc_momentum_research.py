@@ -44,6 +44,11 @@ class BTCMomentumResearchTests(unittest.TestCase):
         manifest_path = root / "manifest.json"
         self.assertTrue(manifest_path.exists(), "generated research artifact package must be committed")
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        repo = Path(__file__).resolve().parents[1]
+        for field, path in (("runner_sha256", repo / "tools" / "run_btc_momentum_research.py"),
+                            ("methodology_sha256", repo / "reports" / "btc_momentum_research_methodology.md")):
+            canonical_text = path.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
+            self.assertEqual(hashlib.sha256(canonical_text.encode("utf-8")).hexdigest(), manifest[field])
         commitments = json.loads((root / "sha256.json").read_text(encoding="utf-8"))
         for name, expected in commitments.items():
             digest = hashlib.sha256((root / name).read_bytes()).hexdigest()
@@ -54,7 +59,7 @@ class BTCMomentumResearchTests(unittest.TestCase):
         report = (root / "research_report.md").read_text(encoding="utf-8")
         self.assertIn(manifest["source_sha256"], report)
         self.assertIn("Pooled out-of-fold results", report)
-        consolidated = Path(__file__).resolve().parents[1] / "reports" / "btc_momentum_research_report.md"
+        consolidated = repo / "reports" / "btc_momentum_research_report.md"
         self.assertEqual(consolidated.read_bytes(), (root / "research_report.md").read_bytes())
 
 

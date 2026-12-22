@@ -41,6 +41,12 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def sha256_text_file(path: Path) -> str:
+    """Hash UTF-8 text with canonical LF newlines across Windows and Ubuntu."""
+    normalized = path.read_text(encoding="utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
 def load_candles(path: Path) -> tuple[list[Candle], str]:
     digest = sha256_file(path)
     if digest != SOURCE_SHA256:
@@ -574,8 +580,8 @@ def run(source: Path, output: Path) -> dict[str, Any]:
                           "max_iterations": 1000, "tolerance": 1e-6, "minimum_train_class": 50},
                 "uncertainty": {"block_origins": BOOTSTRAP_BLOCK, "replicates": BOOTSTRAP_REPLICATES,
                                 "seed": BOOTSTRAP_SEED},
-                "methodology_sha256": sha256_file(Path("reports/btc_momentum_research_methodology.md")),
-                "runner_sha256": sha256_file(Path(__file__)),
+                "methodology_sha256": sha256_text_file(Path("reports/btc_momentum_research_methodology.md")),
+                "runner_sha256": sha256_text_file(Path(__file__)),
                 "boundaries": {"reserved_extension_read": False, "portfolio_evaluation": False,
                                "frozen_data_modified": False},
                 "generated_utc": datetime.now(timezone.utc).isoformat()}
@@ -625,7 +631,8 @@ def refresh_report(output: Path) -> None:
     write_csv(output / "metrics.csv", metric_rows)
     with (output / "paired_block_bootstrap.csv").open(encoding="utf-8", newline="") as stream:
         bootstrap_rows = list(csv.DictReader(stream))
-    manifest["runner_sha256"] = sha256_file(Path(__file__))
+    manifest["methodology_sha256"] = sha256_text_file(Path("reports/btc_momentum_research_methodology.md"))
+    manifest["runner_sha256"] = sha256_text_file(Path(__file__))
     write_json(manifest_path, manifest)
     report_text = build_report(metric_rows, bootstrap_rows, manifest)
     (output / "research_report.md").write_text(report_text, encoding="utf-8", newline="\n")

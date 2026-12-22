@@ -26,7 +26,7 @@
     30
   ],
   "methodology": "reports/btc_momentum_research_methodology.md",
-  "methodology_sha256": "4fadda8f2e9f75b413e030077f5f88364bb7e3dea4661eb2d70e6dc4a9e11db1",
+  "methodology_sha256": "7a1afc784789273eefb5dc509d69392ce296284bdf8928cfadd6241d682c76c3",
   "model": {
     "l2": 0.1,
     "learning_rate": 0.05,
@@ -36,7 +36,7 @@
     "type": "binary logistic regression"
   },
   "output_rows": 75194,
-  "runner_sha256": "eacdb4ae7c4971ee9cd53c5ce635213181610c19fc883a6baa73c3be7c3ad433",
+  "runner_sha256": "f4d2ccd6d0eea505385fd58a50faa5a358dcd72fa03ac431bddb8215b7efbf48",
   "source_last_candle_open_utc": "2026-08-31T23:45:00+00:00",
   "source_path": "G:\\Athena's Datasets\\binance_usdm_btcusdt_20261213\\normalized\\candles_15m.csv",
   "source_rows": 233760,

@@ -3,7 +3,7 @@
 ## Scope and reproducibility
 
 - Source SHA-256: `2d97200197da72fa7c255c1e081411f1f913355f078d0472503d8dc5f0f37397` (233,760 candles; last open 2026-08-31T23:45:00+00:00).
-- Methodology SHA-256: `4fadda8f2e9f75b413e030077f5f88364bb7e3dea4661eb2d70e6dc4a9e11db1`; runner SHA-256: `eacdb4ae7c4971ee9cd53c5ce635213181610c19fc883a6baa73c3be7c3ad433`.
+- Methodology SHA-256: `7a1afc784789273eefb5dc509d69392ce296284bdf8928cfadd6241d682c76c3`; runner SHA-256: `f4d2ccd6d0eea505385fd58a50faa5a358dcd72fa03ac431bddb8215b7efbf48`.
 - Forecast rows: 75,194. Folds: train <= 2022; test 2023; train <= 2023; test 2024; train <= 2024; test 2025; train <= 2025; test 2026.
 - Origins are daily completed 23:45 UTC candle closes; features are available at 00:00 UTC. Future returns begin after the origin close.
 - The run reads only the pinned development CSV ending 2026-08-31. It does not read the reserved September 2026 onward extension.
