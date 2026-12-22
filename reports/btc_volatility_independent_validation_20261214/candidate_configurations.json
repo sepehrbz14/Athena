@@ -1,0 +1,22 @@
+{
+  "schema_version": "athena.btc_volatility_candidates.v1",
+  "status": "frozen_pending_independent_data",
+  "frozen_at_utc": "2026-12-14T00:00:00Z",
+  "source_research_commit": "8624d151e7074266d87c93bc225a8390fbb18442",
+  "interval_minutes": 15,
+  "forecast_horizons_minutes": [60, 240, 1440, 10080],
+  "origin_cadence_bars": 96,
+  "input_lookback_bars": 2880,
+  "target": "sum of squared close-to-close log returns beginning with first return after available_at",
+  "candidates": [
+    {"name": "ewma", "lambda": 0.94, "forecast": "horizon_bars times one-step variance"},
+    {"name": "ewma_090", "lambda": 0.90, "forecast": "horizon_bars times one-step variance"},
+    {"name": "ewma_097", "lambda": 0.97, "forecast": "horizon_bars times one-step variance"},
+    {"name": "rolling_1d", "window_bars": 96, "forecast": "trailing mean squared 15m log return times horizon bars"},
+    {"name": "naive_same_horizon", "window_bars_by_horizon": {"60": 4, "240": 16, "1440": 96, "10080": 672}, "forecast": "trailing mean squared 15m log return times horizon bars"},
+    {"name": "har_rv", "features_bars": [96, 672, 2880], "fit": "per-horizon OLS on log future realized variance using prior development data only; coefficients frozen below", "training_origins": 1667, "coefficients_by_horizon_minutes": {"60": [2.4490359504880224, 0.6307647678372273, 0.2620991268390683, 0.23173351307931472], "240": [2.402379876366291, 0.5788622476953269, 0.2911244449978015, 0.13391030852021985], "1440": [3.2163483055114277, 0.4169506430172075, 0.3746553602985733, 0.10566561341665628], "10080": [3.0138729541394813, 0.23328006769983714, 0.3405690975264886, 0.12366560580520371]}}
+  ],
+  "selection_rule": "No tuning on independent validation. Report all frozen candidates and horizons.",
+  "minimum_samples": {"overall_origins": 100, "condition_origins": 50, "high_volatility_origins": 100},
+  "uncertainty": "paired circular moving-block bootstrap, 7-origin blocks, 2000 replicates, compare QLIKE differences and calibration ratios"
+}

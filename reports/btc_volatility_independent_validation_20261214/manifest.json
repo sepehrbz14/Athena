@@ -1,0 +1,12 @@
+{
+  "candidate_config_sha256": "8b893e6dc1dc844d39ed9bf73837ed7251814b1e0154d88913d335b77ef51943",
+  "data_gate_sha256": "5027bd13da32f1f954f309909abbb1019973c3e4d7b2f9395a51bce66b6ac5aa",
+  "independent_forecasts_generated": false,
+  "previous_research_commit": "8624d151e7074266d87c93bc225a8390fbb18442",
+  "previous_validation_reused": false,
+  "reason": "No eligible BTCUSDT USD-M candles exist after prior 2026-08-24 origins and their 7-day target windows.",
+  "report_sha256": "fce08003e651e70c99a11bd92da5ab33d4359a1db35985b3c437672565e6bf6a",
+  "restricted_data_accessed": false,
+  "schema_version": "athena.btc_volatility_independent_validation.v1",
+  "status": "blocked_no_eligible_independent_period"
+}

@@ -1,0 +1,33 @@
+{
+  "schema_version": "athena.btc_independent_validation_data_gate.v1",
+  "checked_at_utc": "2026-12-14T00:00:00Z",
+  "status": "blocked_no_eligible_independent_period",
+  "known_dataset": {
+    "dataset_id": "binance_usdm_btcusdt_20261213",
+    "market": "Binance USD-M BTCUSDT perpetual",
+    "interval": "15m",
+    "first_open_utc": "2020-01-01T00:00:00Z",
+    "last_open_utc": "2026-08-31T23:45:00Z",
+    "rows": 233760,
+    "source_sha256": "2d97200197da72fa7c255c1e081411f1f913355f078d0472503d8dc5f0f37397",
+    "prior_experiment_last_origin_utc": "2026-08-24T00:00:00Z",
+    "prior_7d_target_reaches_dataset_end": true
+  },
+  "other_known_tape": {
+    "market_identity": "unknown",
+    "last_open_utc": "2026-08-19T23:45:00Z",
+    "eligible_as_extension": false,
+    "reason": "older and market identity is not established; not compatible for independent BTCUSDT USD-M validation"
+  },
+  "restricted_data": {"accessed": false, "searched": false},
+  "decision": "No forecast scores were computed for independent validation. The existing in-sample/development and validation results remain preserved and are not relabeled independent.",
+  "required_handoff": {
+    "market": "Binance USD-M BTCUSDT perpetual; same contract and source identity",
+    "timeframe": "15m finalized klines",
+    "start_utc": "2026-09-01T00:00:00Z",
+    "minimum_end_utc": "2027-09-01T00:00:00Z",
+    "minimum_coverage": "12 months to meet overall origin minimum and provide a materially later market period; high-volatility condition must separately reach 100 origins or be reported inconclusive",
+    "source": "official Binance Public Data futures/um archives and matching .CHECKSUM files",
+    "handoff": "immutable raw ZIPs and publisher checksum sidecars plus normalized 15m candles, manifest, retrieval time, row coverage, gaps, and SHA-256; no fills or synthesized rows"
+  }
+}

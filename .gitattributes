@@ -2,3 +2,4 @@ reports/phase9_evaluation_infrastructure_readiness_2026-12-08/** -text
 reports/athena_intelligence_validation_20261213/*.csv text eol=lf
 reports/btc_regime_research_20261213/*.csv text eol=lf
 reports/btc_volatility_research_20261214/*.csv text eol=lf
+reports/btc_volatility_independent_validation_20261214/* text eol=lf
