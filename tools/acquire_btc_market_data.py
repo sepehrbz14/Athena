@@ -25,9 +25,9 @@ END = dt.date(2026, 9, 1)  # exclusive; last acquired source month is Aug 2026
 INTERVALS = {"klines": "15m", "markPriceKlines": "1m", "indexPriceKlines": "1m", "premiumIndexKlines": "1m"}
 
 
-def months():
-    d = START
-    while d < END:
+def months(start=START, end=END):
+    d = start
+    while d < end:
         yield d
         d = (d.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
 
@@ -152,10 +152,22 @@ def validate_series(root, results, category):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--output", required=True, type=pathlib.Path)
+    p.add_argument("--start-month", default=START.strftime("%Y-%m"), help="inclusive UTC month YYYY-MM")
+    p.add_argument("--end-month-exclusive", default=END.strftime("%Y-%m"), help="exclusive UTC month YYYY-MM")
+    p.add_argument("--series", nargs="+", choices=(*INTERVALS.keys(), "fundingRate"), default=[*INTERVALS.keys(), "fundingRate"])
     args = p.parse_args()
+    try:
+        start = dt.datetime.strptime(args.start_month, "%Y-%m").date().replace(day=1)
+        end = dt.datetime.strptime(args.end_month_exclusive, "%Y-%m").date().replace(day=1)
+    except ValueError as exc:
+        p.error(f"invalid month bound: {exc}")
+    if end <= start:
+        p.error("end-month-exclusive must be after start-month")
     root = args.output.expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
-    specs = [(category, month) for category in (*INTERVALS.keys(), "fundingRate") for month in months()]
+    categories = tuple(dict.fromkeys(args.series))
+    requested_months = tuple(months(start, end))
+    specs = [(category, month) for category in categories for month in requested_months]
     results = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
         futures = [pool.submit(download_one, root, cat, mon) for cat, mon in specs]
@@ -165,34 +177,37 @@ def main():
                 print(f"checked {len(results)}/{len(specs)} archive objects", flush=True)
     reports = {}
     all_records = {}
-    for category in (*INTERVALS.keys(), "fundingRate"):
+    for category in categories:
         records, report = validate_series(root, results, category)
         all_records[category] = records
         reports[category] = report
     aligned = {}
-    trade = all_records["klines"]
-    for k in INTERVALS:
-        if k == "klines": continue
-        stamps = all_records[k]
-        i=j=shared=0
-        while i<len(trade) and j<len(stamps):
-            if trade[i]==stamps[j]: shared+=1; i+=1; j+=1
-            elif trade[i]<stamps[j]: i+=1
-            else: j+=1
-        aligned[k] = {"shared_15m_open_timestamps": shared,
-                       "missing_15m_open_timestamps": len(trade)-shared,
-                       "15m_open_match_fraction": shared/len(trade) if trade else None}
-    refs=[all_records[k] for k in ("markPriceKlines","indexPriceKlines","premiumIndexKlines")]
-    i=j=k=common=0
-    while i<len(refs[0]) and j<len(refs[1]) and k<len(refs[2]):
-        x,y,z=refs[0][i],refs[1][j],refs[2][k]
-        if x==y==z: common+=1; i+=1; j+=1; k+=1
-        else:
-            m=max(x,y,z)
-            if x<m: i+=1
-            if y<m: j+=1
-            if z<m: k+=1
-    aligned["reference_series_common_timestamps"]={"mark_index_premium_common_1m_rows":common}
+    if "klines" in all_records:
+        trade = all_records["klines"]
+        for k in categories:
+            if k == "klines": continue
+            stamps = all_records[k]
+            i=j=shared=0
+            while i<len(trade) and j<len(stamps):
+                if trade[i]==stamps[j]: shared+=1; i+=1; j+=1
+                elif trade[i]<stamps[j]: i+=1
+                else: j+=1
+            aligned[k] = {"shared_15m_open_timestamps": shared,
+                           "missing_15m_open_timestamps": len(trade)-shared,
+                           "15m_open_match_fraction": shared/len(trade) if trade else None}
+    reference_categories=("markPriceKlines","indexPriceKlines","premiumIndexKlines")
+    if all(k in all_records for k in reference_categories):
+        refs=[all_records[k] for k in reference_categories]
+        i=j=k=common=0
+        while i<len(refs[0]) and j<len(refs[1]) and k<len(refs[2]):
+            x,y,z=refs[0][i],refs[1][j],refs[2][k]
+            if x==y==z: common+=1; i+=1; j+=1; k+=1
+            else:
+                m=max(x,y,z)
+                if x<m: i+=1
+                if y<m: j+=1
+                if z<m: k+=1
+        aligned["reference_series_common_timestamps"]={"mark_index_premium_common_1m_rows":common}
     inventory=[]
     for item in sorted(results,key=lambda r:(r["category"],r["month"])):
         if item["status"]!="downloaded": continue
@@ -204,10 +219,10 @@ def main():
                           "coverage_start_utc":month.isoformat(),"coverage_end_utc":month_end.isoformat()})
     (root / "reports").mkdir(exist_ok=True)
     failures=[{k:v for k,v in item.items() if k!="_rows"} for item in results if item["status"]!="downloaded"]
-    coverage_report={"range_utc":{"requested_start":"2019-12-01T00:00:00Z","requested_end_exclusive":"2026-09-01T00:00:00Z"},
+    coverage_report={"range_utc":{"requested_start":start.isoformat()+"T00:00:00Z","requested_end_exclusive":end.isoformat()+"T00:00:00Z"},
                      "series":reports,"alignment":aligned,"archive_objects":{"requested":len(results),"downloaded":len(results)-len(failures),"unavailable_or_rejected":failures}}
     (root / "reports" / "coverage_validation.json").write_text(json.dumps(coverage_report, indent=2)+"\n", encoding="utf-8")
-    narrative=["# BTCUSDT USD-M data quality report", "", "Raw archive SHA-256 matched each publisher CHECKSUM before parsing. No rows were repaired or synthesized.", "", "Funding archive timestamps are `calc_time` (UTC milliseconds), with `last_funding_rate` and `funding_interval_hours`; verification against fapi fundingTime could not be completed because Binance returned a location eligibility restriction. Treat event-time equivalence as unverified.", "", "1-minute mark, index, and premium series have source gaps; see coverage_validation.json for every observed gap. The 15-minute trade kline sample is complete over the acquired range.", "", "Missing/unavailable archive objects are enumerated in coverage_validation.json. `invalid_row_count`, duplicate, and ordering results are per-series. Cross-series alignment is based on exact UTC timestamp overlap; no forward fill was applied.", ""]
+    narrative=["# BTCUSDT USD-M data quality report", "", "Raw archive SHA-256 matched each publisher CHECKSUM before parsing. No rows were repaired or synthesized.", "", "Only requested series are included. Funding timestamps, if present, are `calc_time` and are not assumed to be settlement times.", "", "Missing/unavailable archive objects are enumerated in coverage_validation.json. `invalid_row_count`, duplicate, and ordering results are per-series. No forward fill was applied.", ""]
     (root / "reports" / "data_quality_report.md").write_text("\n".join(narrative),encoding="utf-8")
     (root / "manifests").mkdir(exist_ok=True)
     candle=reports["klines"]
@@ -220,15 +235,15 @@ def main():
     manifest = {"schema_version":"athena.market_data_manifest.v1", "dataset_id":root.name,
                 "venue":"binance", "market_type":"usdm_perpetual", "symbol":"BTCUSDT",
                 "contract_type":"perpetual", "margin_asset":"USDT", "quantity_unit":"BTC",
-                "interval":"mixed: 15m trade candles, 1m reference-price candles, irregular funding events",
+                "interval":"; ".join(("15m trade candles" if x=="klines" else f"1m {x}" if x in INTERVALS else "irregular funding events") for x in categories),
                 "timestamp_unit_raw":"unix_ms", "timestamp_semantics":"kline open time UTC; funding archive calc_time UTC (not independently verified as fundingTime)",
                 "coverage_utc":{"start_inclusive":first.isoformat(),"end_exclusive":(last+dt.timedelta(minutes=15)).isoformat(),"first_observed":first.isoformat(),"last_observed":last.isoformat()},
                 "retrieved_at_utc":dt.datetime.now(dt.timezone.utc).isoformat(), "source":{"publisher":"Binance","product":"USD-M Futures public archive","endpoint_or_archive_category":"futures/um/monthly","source_urls":["https://data.binance.vision/data/futures/um/monthly/"]},
-                "files":inventory, "known_gaps":gaps, "validation_status":"passed_with_documented_gaps", "notes":["Raw ZIPs and publisher checksum sidecars are preserved byte-for-byte.","Exact per-object source URLs and availability are in reports/source_inventory.json.","Funding archive calc_time could not be verified against fapi fundingTime because the official API returned a restricted-location service response.","Coverage ends August 2026; no later market data was acquired."]}
+                "files":inventory, "known_gaps":gaps, "validation_status":"passed_with_documented_gaps" if any(r.get("gaps") for r in reports.values()) else "passed", "notes":["Raw ZIPs and publisher checksum sidecars are preserved byte-for-byte.","Exact per-object source URLs and availability are in reports/source_inventory.json.",f"Requested months: {start:%Y-%m} through {(end-dt.timedelta(days=1)):%Y-%m} inclusive."]}
     (root / "manifests" / "manifest.json").write_text(json.dumps(manifest, indent=2)+"\n", encoding="utf-8")
     source_inventory={"retrieved_at_utc":manifest["retrieved_at_utc"],"objects":[{"category":r["category"],"month":r["month"],"url":r["url"],"checksum_url":r["url"]+".CHECKSUM","status":r["status"],"sha256":r.get("sha256"),"publisher_checksum":r.get("publisher_checksum"),"row_count":r.get("rows"),"reason":r.get("reason")} for r in sorted(results,key=lambda r:(r["category"],r["month"]))]}
     (root / "reports" / "source_inventory.json").write_text(json.dumps(source_inventory,indent=2)+"\n",encoding="utf-8")
-    (root / "README.md").write_text("# Binance USD-M BTCUSDT perpetual data package\n\nRaw monthly archives and publisher checksum-verified files are under raw/. Normalized CSVs are under normalized/. See manifests/manifest.json and reports/coverage_validation.json. Acquisition coverage is 2019-12 through 2026-08 inclusive. No observations are synthesized.\n", encoding="utf-8")
+    (root / "README.md").write_text(f"# Binance USD-M BTCUSDT perpetual data package\n\nRaw monthly archives and publisher checksum-verified files are under raw/. Normalized CSVs are under normalized/. See manifests/manifest.json and reports/coverage_validation.json. Requested months: {start:%Y-%m} through {(end-dt.timedelta(days=1)):%Y-%m} inclusive. No observations are synthesized.\n", encoding="utf-8")
     with (root / "checksums.sha256").open("w",encoding="utf-8",newline="\n") as cf:
         for path in sorted(p for p in root.rglob("*") if p.is_file() and p.name!="checksums.sha256"):
             cf.write(f"{sha(path.read_bytes())}  {path.relative_to(root).as_posix()}\n")

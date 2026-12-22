@@ -6,10 +6,15 @@ import tempfile
 import unittest
 import zipfile
 
-from tools.acquire_btc_market_data import archive_spec, validate_series
+from tools.acquire_btc_market_data import archive_spec, validate_series, months
 
 
 class AcquisitionPipelineTests(unittest.TestCase):
+    def test_requested_month_range_is_inclusive_start_exclusive_end(self):
+        import datetime as dt
+        self.assertEqual([m.strftime("%Y-%m") for m in months(dt.date(2026, 9, 1), dt.date(2026, 12, 1))],
+                         ["2026-09", "2026-10", "2026-11"])
+
     def test_official_archive_paths_keep_usdm_market_and_interval_explicit(self):
         url, name = archive_spec("klines", __import__("datetime").date(2020, 1, 1))
         self.assertIn("/futures/um/monthly/klines/BTCUSDT/15m/", url)

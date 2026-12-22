@@ -51,3 +51,9 @@ GitHub Actions run [49134732950](https://github.com/sepehrbz14/Athena/actions/ru
 3. Open-interest full-history quality and exact point-in-time availability are insufficiently established; liquidation history was not available from the probed USD-M path.
 4. 1m trade klines are available but deferred; they are not needed to establish the requested 15m and reference-price baseline.
 5. This is a verifiable market-data foundation, not a simulator upgrade or evidence of trading performance.
+
+## Post-August 2026 extension
+
+On 2026-12-22, the acquisition pipeline was run with `--start-month 2026-09 --end-month-exclusive 2026-12 --series klines`. The separate package at `G:\Athena's Datasets\binance_usdm_btcusdt_post_august_20261222` contains the three complete monthly BTCUSDT USD-M 15m archives for September, October, and November 2026. Each publisher `.CHECKSUM` matched. The normalized extension has 8,736 rows, zero gaps, duplicates, out-of-order rows, or invalid OHLCV. It starts at 2026-09-01 00:00 UTC and ends at 2026-11-30 23:45 UTC.
+
+Compatibility validation compared the existing 233,760-row normalized series and extension without merging files. The old last open is 2026-08-31 23:45 UTC; the extension first open is exactly one 15-minute interval later. There are zero overlap rows and zero gaps across the boundary. The new package includes its own source inventory, checksums, manifest, coverage report, and compatibility/gate reports. The extension is only three months and does **not** satisfy the 12-month independent-volatility-validation gate. December is incomplete as of retrieval and was excluded. No forecasts or validation scores were run. See `reports/btc_intelligence_data_acquisition_extension_report.md` and the external package reports for exact hashes and reproduction commands.
