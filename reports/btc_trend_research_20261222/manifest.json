@@ -1,0 +1,118 @@
+{
+  "code_hashes": {
+    "research_pipeline_sha256": "26c0dab763bcb253131614835253907e641898c443f53abae07b37e974000e6a",
+    "trend_component_sha256": "13c326eb485acbbc7635190d275bab1b4483e40cfa511c001d40fb144332c8c9"
+  },
+  "configuration": {
+    "bootstrap": {
+      "block_origins": 14,
+      "method": "paired circular moving blocks",
+      "replicates": 500,
+      "seed": 20261222
+    },
+    "descriptive_sensitivity_multipliers": [
+      0.8,
+      1.0,
+      1.2
+    ],
+    "development_volatility_q10": 0.0012787742844142217,
+    "development_volatility_q90": 0.0051178181986094844,
+    "feature_windows_bars": {
+      "1d": 96,
+      "30d": 2880,
+      "7d": 672
+    },
+    "future_label": "sum(log returns)/sqrt(sum(squared log returns)); cutoffs +/-0.5",
+    "logistic": {
+      "l2": 0.1,
+      "learning_rate": 0.05,
+      "max_iterations": 2000,
+      "minimum_train_per_class": 50,
+      "tolerance": 1e-08
+    },
+    "no_tuning_on_validation": true,
+    "sampling": "once daily at 23:45 UTC candle-open label; features available at 00:00 UTC next day",
+    "split_fraction": 0.7,
+    "split_index": 163632,
+    "target_horizons_days": [
+      1,
+      3,
+      7
+    ]
+  },
+  "data_boundary": {
+    "frozen_inputs_modified": false,
+    "maximum_permitted_open_utc": "2026-08-31T23:45:00+00:00",
+    "reserved_extension_accessed": false
+  },
+  "development_origins": 1674,
+  "feature_names": [
+    "return_1d",
+    "return_7d",
+    "return_30d",
+    "realized_rms_1d",
+    "realized_rms_7d",
+    "realized_rms_30d",
+    "efficiency_7d",
+    "efficiency_30d",
+    "normalized_score_7d",
+    "normalized_score_30d",
+    "ma_spread_normalized",
+    "persistence_7d",
+    "persistence_30d"
+  ],
+  "first_open_utc": "2020-01-01T00:00:00+00:00",
+  "interpretation": "Descriptive states are operational partitions, not ground truth. Future labels are operational targets, not objective market regimes. No trading evaluation.",
+  "last_available_at_utc": "2026-09-01T00:00:00+00:00",
+  "last_open_utc": "2026-08-31T23:45:00+00:00",
+  "origin_count": 2405,
+  "outputs": {
+    "condition_metrics.csv": {
+      "bytes": 17596,
+      "sha256": "19b2c4153c168c57a792028fa9e5201afa582b037a6562a0b707e25cb6e9131f"
+    },
+    "descriptive_diagnostics.csv": {
+      "bytes": 2815,
+      "sha256": "041f895f8cdbe71bc7195b5bbdef076a9302d472676d10580b1fa0e1225bdb24"
+    },
+    "descriptive_states.csv": {
+      "bytes": 1025161,
+      "sha256": "feff6e7065d50b5b0dda27421f78d89916acf893b6d527ed0766ea879133b5c4"
+    },
+    "deterioration_metrics.csv": {
+      "bytes": 178,
+      "sha256": "426076b0c3700eac6836d487d0bab731dac9aad1454b0cf8e5ae2bdfe19f8fd4"
+    },
+    "prediction_metrics.csv": {
+      "bytes": 3665,
+      "sha256": "32cc16fdb10b2fccdbd7f448441ebe10c3761edfac9df3f9a93853f3386ae220"
+    },
+    "predictions.csv": {
+      "bytes": 1016995,
+      "sha256": "7a787d052ec1e1b1d2be3ddb5675a99e568b627ef57e2aa9e2a0e68cace3be86"
+    },
+    "research_report.md": {
+      "bytes": 6891,
+      "sha256": "b58228ed50d25eca70b0e725d3a2a819e4b8e4bef2e43dea74f266784acba8f2"
+    },
+    "threshold_sensitivity.csv": {
+      "bytes": 413,
+      "sha256": "0a53a67264cd2ef9b6b5cfb75daccc89ae87a89041ceac8410ed46512a4b43e3"
+    },
+    "uncertainty.csv": {
+      "bytes": 2154,
+      "sha256": "3270aedb774f69604d0972fa47f6937b89e84aa64d25fed25b51256914a35ed4"
+    },
+    "yearly_metrics.csv": {
+      "bytes": 9275,
+      "sha256": "c58256bdd556cf686ab0eabc44998566e1da5c59c4554e6cc97965547503a9d8"
+    }
+  },
+  "row_count": 233760,
+  "schema_version": "athena.btc_trend_research.v1",
+  "source": "G:\\Athena's Datasets\\binance_usdm_btcusdt_20261213\\normalized\\candles_15m.csv",
+  "source_sha256": "2d97200197da72fa7c255c1e081411f1f913355f078d0472503d8dc5f0f37397",
+  "split_index": 163632,
+  "split_timestamp_utc": "2024-08-31T12:00:00+00:00",
+  "validation_origins": 731
+}

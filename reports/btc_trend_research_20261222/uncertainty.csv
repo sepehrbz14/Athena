@@ -1,0 +1,16 @@
+horizon_days,candidate,baseline,metric,n,ci_low,ci_high,status,block_origins,replicates
+1,multinomial_logistic,base_rate,brier_delta_candidate_minus_baseline,730,-0.0016337871991481956,0.0047951190799103705,estimated,14,500
+1,multinomial_logistic,base_rate,macro_f1_delta_candidate_minus_baseline,730,0.0,0.0,estimated,14,500
+1,multinomial_logistic,base_rate,balanced_accuracy_delta_candidate_minus_baseline,730,0.0,0.0,estimated,14,500
+1,multinomial_logistic,trailing_momentum,macro_f1_delta_candidate_minus_baseline,730,-0.17259870212396214,-0.0953076437398365,estimated,14,500
+1,multinomial_logistic,trailing_momentum,balanced_accuracy_delta_candidate_minus_baseline,730,-0.029700724331596817,0.04278529047917773,estimated,14,500
+3,multinomial_logistic,base_rate,brier_delta_candidate_minus_baseline,728,-0.005783789690953167,0.00936000165713391,estimated,14,500
+3,multinomial_logistic,base_rate,macro_f1_delta_candidate_minus_baseline,728,0.012974908463578627,0.06559104045564526,estimated,14,500
+3,multinomial_logistic,base_rate,balanced_accuracy_delta_candidate_minus_baseline,728,-0.020545526457044383,0.015370174256281899,estimated,14,500
+3,multinomial_logistic,trailing_momentum,macro_f1_delta_candidate_minus_baseline,728,-0.11765570590243846,-0.02589342834280406,estimated,14,500
+3,multinomial_logistic,trailing_momentum,balanced_accuracy_delta_candidate_minus_baseline,728,-0.006544193056158276,0.07304261397236095,estimated,14,500
+7,multinomial_logistic,base_rate,brier_delta_candidate_minus_baseline,724,-0.013205266878971611,0.013480017179952397,estimated,14,500
+7,multinomial_logistic,base_rate,macro_f1_delta_candidate_minus_baseline,724,0.019519003936921187,0.09479916707332511,estimated,14,500
+7,multinomial_logistic,base_rate,balanced_accuracy_delta_candidate_minus_baseline,724,-0.04880635527565347,0.01248824993432418,estimated,14,500
+7,multinomial_logistic,trailing_momentum,macro_f1_delta_candidate_minus_baseline,724,-0.13368729846842387,-0.012844913860551033,estimated,14,500
+7,multinomial_logistic,trailing_momentum,balanced_accuracy_delta_candidate_minus_baseline,724,-0.06584590993360084,0.04603630102342843,estimated,14,500

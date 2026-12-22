@@ -1,0 +1,7 @@
+threshold_scale,period,origins,count_bull,count_bear,count_sideways,count_transition,changes_per_100_origins
+0.8,development,1674,9,3,88,1574,8.846383741781231
+0.8,validation,731,6,0,56,669,10.95890410958904
+1.0,development,1674,1,0,135,1538,10.759115361625822
+1.0,validation,731,0,0,80,651,13.698630136986301
+1.2,development,1674,0,0,186,1488,13.030484160191273
+1.2,validation,731,0,0,104,627,16.164383561643834

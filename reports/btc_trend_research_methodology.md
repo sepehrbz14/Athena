@@ -22,7 +22,7 @@ The September 2026 onward extension is excluded from discovery, feature calculat
 
 An origin is the close of a complete 15-minute candle, sampled once per UTC day at the 23:45 candle open timestamp. Its information is available at 2026-09-01 00:00 UTC for the last development candle (and, generally, at candle-open timestamp plus 15 minutes). Features use the origin candle and earlier completed candles only. Future target returns begin with the next 15-minute close-to-close return after availability. No feature uses a candle at or after the origin’s next bar.
 
-Use a 30-day warm-up (2,880 bars). Split chronologically at `floor(0.70 * row_count)` using the existing intelligence research convention. All learned thresholds, scalers, and model coefficients use development origins only. Purge development examples whose forward target window touches or crosses the first validation origin. Validation is used once for the frozen comparison and is not used to select hyperparameters or thresholds.
+Use a 30-day warm-up (2,880 return intervals, requiring 2,881 close observations). Split chronologically at `floor(0.70 * row_count)` using the existing intelligence research convention. All learned thresholds, scalers, and model coefficients use development origins only. Purge development examples whose forward target window touches or crosses the first validation origin. Validation is used once for the frozen comparison and is not used to select hyperparameters or thresholds.
 
 ## Causal feature set
 
@@ -46,7 +46,7 @@ These candidates characterize current structure; their state labels are compared
 3. **Volatility-normalized multi-horizon structure:** require aligned 7-day and 30-day normalized return direction, nontrivial directional efficiency, and persistence for bull/bear; use a separately declared low-score/low-efficiency condition for sideways; all remaining cases are transition.
 4. **Existing Athena regime detector:** retain its prior frozen code/config as an audit baseline only. Its `transition` output and volatility states are not relabeled as trend truth.
 
-Thresholds for the descriptive candidates are specified before validation and frozen. A small predeclared perturbation grid is reported as sensitivity only; no setting is selected to maximize class balance, validation agreement, or future scores. Report state frequency, episode-duration distribution, transition rate, abstention/transition coverage, and pairwise agreement only as descriptive stability diagnostics.
+Thresholds for the descriptive candidates are specified before validation and frozen. The sensitivity grid multiplies all directional, sideways, and efficiency cutoffs by 0.8, 1.0, and 1.2 (persistence cutoffs are clipped to `[0, 1]`); no setting is selected to maximize class balance, validation agreement, or future scores. Report state frequency, episode-duration distribution, transition rate, abstention/transition coverage, and pairwise agreement only as descriptive stability diagnostics.
 
 ## Predictive target and candidates
 
@@ -56,7 +56,7 @@ Compare, per horizon:
 
 - **Base-rate baseline:** development class frequencies, used as probabilities for all validation origins.
 - **Trailing-momentum baseline:** map trailing 7-day normalized score to bull/bear/sideways with the fixed target cutoffs; report both hard-label results and probability results only if its probability mapping is fitted on development data.
-- **Regularized multinomial logistic model:** fit the frozen causal feature set and preprocessing on development rows only. Use deterministic optimization, predeclared L2 regularization, and no validation tuning. If numerical convergence or minimum-class support fails, report the model as unavailable rather than changing the method after looking at validation.
+- **Regularized multinomial logistic model:** fit the frozen causal feature set and preprocessing on development rows only. Standardize with development means and population standard deviations; use zero-initialized full-batch softmax gradient descent, learning rate `0.05`, L2 coefficient `0.1` on non-intercept weights, at most `2,000` iterations, and stop at maximum absolute weight update below `1e-8`. Use no validation tuning. If numerical convergence or minimum-class support fails, report the model as unavailable rather than changing the method after looking at validation.
 
 For current directional states, define a reversal event as a future label opposite to the current bull/bear direction; a sideways future label is non-continuation, not a reversal. Report reversal-event counts and the point-in-time deterioration score’s ROC-AUC/precision-recall only where both classes meet the predeclared minimum sample threshold. An unavailable metric is preferable to an unstable estimate.
 
@@ -64,7 +64,7 @@ For current directional states, define a reversal event as a future label opposi
 
 Classification: accuracy, balanced accuracy, macro-F1, per-class precision/recall, and confusion matrix. Probability quality: multiclass Brier score, clipped log loss, top-label expected calibration error, reliability bins, and sample counts. Trend description: state frequencies, state-duration quantiles, transitions per 100 origins, and threshold sensitivity. Prediction strata: calendar year and a separate point-in-time descriptive condition label based only on trailing 30-day return/efficiency; the condition label is not a detector output or ground truth. Always show subgroup counts.
 
-Use paired moving-block bootstrap intervals with a 14-origin block length and fixed seed for differences versus each baseline; the block exceeds the largest seven-day target overlap. Report 95% percentile intervals and bootstrap repeat count. Treat them as approximate dependence-aware uncertainty, not an independent-sample test. Require at least 100 examples per reported class/condition for interpretive claims; below this, retain counts and mark the comparison inconclusive. Apply no random shuffling.
+Use paired moving-block bootstrap intervals with a 14-origin block length, 500 replicates, and fixed seed for differences versus each baseline; the block exceeds the largest seven-day target overlap. Report 95% percentile intervals and bootstrap repeat count. Treat them as approximate dependence-aware uncertainty, not an independent-sample test. Require at least 100 examples per reported class/condition for interpretive claims; below this, retain counts and mark the comparison inconclusive. Apply no random shuffling.
 
 Robustness: show year-by-year validation metrics, predeclared threshold perturbations for descriptive rules, and coefficient/score stability across chronological development subperiods. No holdout period is available within this authorization; all validation findings remain development-era research evidence.
 

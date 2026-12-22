@@ -1,0 +1,4 @@
+horizon_days,n,reversals,non_reversals,deterioration_score_auc,status
+1,0,0,0,,insufficient_class_support
+3,0,0,0,,insufficient_class_support
+7,0,0,0,,insufficient_class_support
