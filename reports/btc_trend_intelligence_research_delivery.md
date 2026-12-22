@@ -67,6 +67,7 @@ The runner accepts only the pinned source hash and row count, validates candle c
 - Focused BTC trend suite: **11 passed**.
 - Full local suite: **228 passed** using `python -m unittest discover -s tests -v` on Python 3.13. Local execution used a same-volume temporary directory and removed only the malformed inherited `GIT_CONFIG_*` override group from the test process; production subprocess behavior was not changed.
 - Hosted GitHub Actions run [#148](https://github.com/sepehrbz14/Athena/actions/runs/51130878376), commit `48d55ddfe7efff525d80ddbc15d40db89cb5f118`: Ubuntu Python 3.13 **passed**; Windows Python 3.13 **passed**. Both completed the full test suite and synthetic acceptance artifact upload.
+- Hosted GitHub Actions run [#149](https://github.com/sepehrbz14/Athena/actions/runs/51131575095), delivery commit `b1fa8cd2777b0bd5856999786f098b52355b53c9`: Ubuntu Python 3.13 **passed**; Windows Python 3.13 **passed**. The report-only delivery commit also ran the complete suite and artifact upload on both platforms.
 
 The first hosted run found platform newline conversion invalidating manifest hashes. Explicit LF output and `.gitattributes` fixed that reporting issue; the regression test now checks both LF serialization and every artifact hash across platforms.
 
