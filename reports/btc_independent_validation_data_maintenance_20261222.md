@@ -59,3 +59,8 @@ For the next completed month, the cumulative request would be September–Decemb
 September 2026 onward remains reserved for independent validation. Acquisition, checksums, completeness and continuity checks are permitted; forecasting, scoring, tuning and model-selection use are not. No holdout data, frozen research inputs, M0–M4 protocols, or model configurations were changed.
 
 The independent-validation experiment must not begin until September 2026–August 2027 are all present as 12 continuous complete months. After that coverage gate passes, the frozen statistical high-volatility sample requirement must be assessed under its existing methodology. This report does not calculate that sample count. Do not weaken the 12-month or statistical requirement.
+
+
+## Hosted CI
+
+GitHub Actions run [51105435338](https://github.com/sepehrbz14/Athena/actions/runs/51105435338), on commit `c0c3d7a9eaf411164d6de958bcdd3755d06e5929`, passed the complete project regression suite on Ubuntu and Windows with Python 3.13. Both jobs completed dependency installation, workspace temporary-directory setup, full test discovery, and synthetic acceptance artifact publication successfully. No tests were skipped or weakened.
