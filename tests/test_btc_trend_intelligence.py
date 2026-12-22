@@ -142,6 +142,7 @@ class BTCTrendIntelligenceTests(unittest.TestCase):
         for name, commitment in manifest["outputs"].items():
             path = package / name
             data = path.read_bytes()
+            self.assertNotIn(b"\r\n", data, f"non-LF artifact serialization: {name}")
             self.assertEqual(hashlib.sha256(data).hexdigest(), commitment["sha256"], name)
             self.assertEqual(len(data), commitment["bytes"], name)
         with (package / "prediction_metrics.csv").open(newline="", encoding="utf-8") as stream:

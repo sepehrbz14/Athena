@@ -1,6 +1,6 @@
 {
   "code_hashes": {
-    "research_pipeline_sha256": "26c0dab763bcb253131614835253907e641898c443f53abae07b37e974000e6a",
+    "research_pipeline_sha256": "5c9e1182cf709fc5a30c20664352c0032ca529d86bb06dd4dc30e3246a2b4b48",
     "trend_component_sha256": "13c326eb485acbbc7635190d275bab1b4483e40cfa511c001d40fb144332c8c9"
   },
   "configuration": {
@@ -92,8 +92,8 @@
       "sha256": "7a787d052ec1e1b1d2be3ddb5675a99e568b627ef57e2aa9e2a0e68cace3be86"
     },
     "research_report.md": {
-      "bytes": 6891,
-      "sha256": "b58228ed50d25eca70b0e725d3a2a819e4b8e4bef2e43dea74f266784acba8f2"
+      "bytes": 6844,
+      "sha256": "4d731f2f96264be3ed5cc5934ebdba172e937821889a81f54562d1b41e303a20"
     },
     "threshold_sensitivity.csv": {
       "bytes": 413,

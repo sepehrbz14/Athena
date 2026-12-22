@@ -506,7 +506,8 @@ def run_research(input_path: Path, output_path: Path) -> dict[str, object]:
                           "reserved_extension_accessed": False, "frozen_inputs_modified": False},
         "interpretation": "Descriptive states are operational partitions, not ground truth. Future labels are operational targets, not objective market regimes. No trading evaluation.",
     }
-    (output_path / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
+    with (output_path / "manifest.json").open("w", encoding="utf-8", newline="\n") as stream:
+        stream.write(json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n")
     metric_index = {(int(row["horizon_days"]), str(row["model"])): row for row in validation_metrics}
     first_validation_origin = next(row for row in feature_rows if row["period"] == "validation")
     validation_state_rows = [row for row in descriptive_rows
@@ -557,10 +558,12 @@ def run_research(input_path: Path, output_path: Path) -> dict[str, object]:
                          "## Reproduction", "",
                          'From the repository root, run: `python -m tools.run_btc_trend_research --input "G:\\Athena\'s Datasets\\binance_usdm_btcusdt_20261213\\normalized\\candles_15m.csv" --output reports/btc_trend_research_20261222`. The runner rejects any source whose hash, row count, or last candle differs from the frozen development file, rejects non-contiguous/invalid candles, and refuses to overwrite an existing output package. `manifest.json` records config, source and code hashes, output SHA-256 hashes, split, and the explicit reserved-data boundary.', "",
                          "No classification or predictive score is evidence of profitability. The component has no strategy-selection, simulator, or execution authority.", ""])
-    (output_path / "research_report.md").write_text("\n".join(report_lines), encoding="utf-8")
+    with (output_path / "research_report.md").open("w", encoding="utf-8", newline="\n") as stream:
+        stream.write("\n".join(report_lines))
     manifest["outputs"]["research_report.md"] = {"sha256": sha256_file(output_path / "research_report.md"),
                                                    "bytes": (output_path / "research_report.md").stat().st_size}
-    (output_path / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
+    with (output_path / "manifest.json").open("w", encoding="utf-8", newline="\n") as stream:
+        stream.write(json.dumps(manifest, indent=2, sort_keys=True, allow_nan=False) + "\n")
     return manifest
 
 
