@@ -16,6 +16,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from crypto_bot import data_custody as custody
+from crypto_bot import custody_access
 
 
 def _process_read_once(arguments):
@@ -433,6 +434,14 @@ class DataCustodyTests(unittest.TestCase):
             with self.assertRaises(custody.CustodyError):
                 self.broker.open_dataset(track="track_a", dataset_id=manifest["dataset_id"],
                                          authorization=grant, period_role=access_role)
+
+    def test_guarded_access_adapters_have_no_broker_or_readiness_fallback(self):
+        with self.assertRaisesRegex(custody.CustodyError, "configured custody broker"):
+            custody_access.open_track_b_research_dataset(broker=None, dataset_id="synthetic",  # type: ignore[arg-type]
+                                                          authorization={}, period_role="development")
+        with self.assertRaisesRegex(custody.CustodyError, "readiness gate"):
+            custody_access.open_track_a_frozen_dataset(broker=self.broker, dataset_id="synthetic",
+                                                       authorization={}, readiness_gate=lambda: False)
 
     def test_interrupted_authorization_consumption_fails_closed(self):
         _, manifest, raw_manifest = self._admit_valid()
