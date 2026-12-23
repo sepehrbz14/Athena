@@ -25,6 +25,7 @@ from crypto_bot.portfolio_paper_replay import (
 from crypto_bot.portfolio_simulator import (
     DecisionProvenance, MarketBar, PortfolioDecision, PortfolioRiskConfig,
 )
+from environment_fixtures import ScopedEnvironment
 
 
 START = datetime(2025, 1, 1, tzinfo=timezone.utc)
@@ -389,7 +390,7 @@ class PortfolioPaperReplayTests(unittest.TestCase):
         )
         source_before = {path: path.read_bytes() for path in
                          (signal_path, metadata_path, candle_path, manifest_path)}
-        with (patch.dict(os.environ, {
+        with (ScopedEnvironment({
                  evaluation_readiness.TRUST_HASH_ENV: gate["trust_hash"],
                  evaluation_readiness.AUTHORIZATION_LEDGER_ENV: str(gate["authorization_ledger"]),
                  "ATHENA_RESTRICTED_VM_VERIFIED": "1",
@@ -479,7 +480,7 @@ class PortfolioPaperReplayTests(unittest.TestCase):
         )
         originals = {path: path.read_bytes() for path in
                      (signal_path, metadata_path, candle_path, manifest_path)}
-        with (patch.dict(os.environ, {
+        with (ScopedEnvironment({
                  evaluation_readiness.TRUST_HASH_ENV: gate["trust_hash"],
                  evaluation_readiness.AUTHORIZATION_LEDGER_ENV: str(gate["authorization_ledger"]),
                  "ATHENA_RESTRICTED_VM_VERIFIED": "1",
@@ -525,7 +526,7 @@ class PortfolioPaperReplayTests(unittest.TestCase):
             manifest_path.write_text(json.dumps(json.loads(original_manifest), indent=2), encoding="utf-8")
             return result
 
-        with (patch.dict(os.environ, {
+        with (ScopedEnvironment({
                  evaluation_readiness.TRUST_HASH_ENV: race_gate["trust_hash"],
                  evaluation_readiness.AUTHORIZATION_LEDGER_ENV: str(race_gate["authorization_ledger"]),
                  "ATHENA_RESTRICTED_VM_VERIFIED": "1",
@@ -557,7 +558,7 @@ class PortfolioPaperReplayTests(unittest.TestCase):
             output_path=failed_output,
         )
         signal_path.write_text("damaged after commitment", encoding="utf-8")
-        with patch.dict(os.environ, {evaluation_readiness.TRUST_HASH_ENV: failed_gate["trust_hash"]}), \
+        with ScopedEnvironment({evaluation_readiness.TRUST_HASH_ENV: failed_gate["trust_hash"]}), \
              self.assertRaises(PaperReplayError):
             replay_frozen_signal_files(
                 signal_csv_path=signal_path, metadata_path=metadata_path,

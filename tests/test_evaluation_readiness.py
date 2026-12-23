@@ -4,12 +4,14 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from crypto_bot import evaluation_readiness as readiness
 from crypto_bot.evaluation_readiness import check_readiness, canonical_json, sha256
+from environment_fixtures import ScopedEnvironment
 from evaluation_readiness_fixtures import write_signed_gate
 
 
@@ -56,7 +58,7 @@ class EvaluationReadinessTests(unittest.TestCase):
             },
         )
         self.mock_pins.start()
-        self.env = patch.dict(os.environ, {
+        self.env = ScopedEnvironment({
             readiness.TRUST_HASH_ENV: self.gate["trust_hash"],
             readiness.AUTHORIZATION_LEDGER_ENV: str(self.gate["authorization_ledger"]),
             "ATHENA_RESTRICTED_VM_VERIFIED": "1",
@@ -134,7 +136,7 @@ class EvaluationReadinessTests(unittest.TestCase):
             )
 
     def test_missing_external_authorization_ledger_fails_closed(self):
-        with patch.dict(os.environ, {readiness.AUTHORIZATION_LEDGER_ENV: str(self.root / "absent-ledger")}):
+        with ScopedEnvironment({readiness.AUTHORIZATION_LEDGER_ENV: str(self.root / "absent-ledger")}):
             result = self._check()
         self.assertEqual(result.status, "NO_GO")
         self.assertIn("ONE_RUN_AUTHORIZATION_UNUSED", result.blockers)
@@ -173,6 +175,20 @@ class EvaluationReadinessTests(unittest.TestCase):
                 finally:
                     path.write_bytes(original)
 
+    def test_scoped_test_environment_cleanup_preserves_inherited_git_configuration(self):
+        def git_config_environment():
+            return {key: value for key, value in os.environ.items() if key.startswith("GIT_CONFIG_")}
+
+        before_environment = git_config_environment()
+        before_git = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True)
+        with ScopedEnvironment({"ATHENA_SYNTHETIC_SCOPED_TEST_VALUE": "temporary"}):
+            self.assertEqual(os.environ["ATHENA_SYNTHETIC_SCOPED_TEST_VALUE"], "temporary")
+        after_environment = git_config_environment()
+        after_git = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True)
+        self.assertEqual(after_environment, before_environment)
+        self.assertEqual((after_git.returncode, after_git.stdout, after_git.stderr),
+                         (before_git.returncode, before_git.stdout, before_git.stderr))
+
     def test_tampered_signature_or_payload_fails_closed(self):
         data = json.loads(self.gate["evidence_bytes"])
         data["records"]["m3_attestor"]["payload"]["status"] = "READY_WITH_UNTESTED_BYPASS"
@@ -194,7 +210,7 @@ class EvaluationReadinessTests(unittest.TestCase):
                 self.assertIn("EVALUATION_AUTHORIZED", result.blockers)
 
     def test_runtime_must_match_independently_attested_linux_vm(self):
-        with patch.dict(os.environ, {"ATHENA_RESTRICTED_VM_VERIFIED": "0"}):
+        with ScopedEnvironment({"ATHENA_RESTRICTED_VM_VERIFIED": "0"}):
             result = self._check()
         self.assertEqual(result.status, "NO_GO")
         self.assertIn("LINUX_ISOLATION_VERIFIED", result.blockers)

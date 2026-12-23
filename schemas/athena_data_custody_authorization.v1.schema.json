@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athena.local/schemas/athena_data_custody_authorization.v1.schema.json",
+  "title": "Athena signed, scoped, one-use custody authorization",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "authorization_id", "principal", "track", "workflow_id", "operation", "dataset_id", "manifest_sha256", "purpose", "classification", "independence_type", "instrument", "coverage_start_utc", "coverage_end_exclusive_utc", "issued_at_utc", "expires_at_utc", "period_role"],
+  "properties": {
+    "schema_version": {"const": "athena.data-custody-authorization.v1"},
+    "authorization_id": {"type": "string", "minLength": 12, "maxLength": 128},
+    "principal": {"type": "string", "minLength": 3, "maxLength": 128},
+    "track": {"enum": ["track_a", "track_b"]},
+    "workflow_id": {"type": "string", "minLength": 8, "maxLength": 128},
+    "operation": {"enum": ["admit", "read"]},
+    "dataset_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]+$"},
+    "manifest_sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+    "purpose": {"type": "string", "minLength": 12},
+    "classification": {"enum": ["track_a_reserved", "track_b_candidate", "cross_venue_transfer", "auxiliary_context"]},
+    "independence_type": {"enum": ["temporal_same_instrument", "cross_venue_transfer", "auxiliary_context"]},
+    "instrument": {
+      "type": "object", "additionalProperties": false,
+      "required": ["venue", "market_type", "symbol", "contract_type", "base_asset", "quote_asset", "settlement_asset", "quantity_unit", "spec_source_url", "spec_snapshot_sha256"],
+      "properties": {"venue": {"type": "string"}, "market_type": {"type": "string"}, "symbol": {"type": "string"}, "contract_type": {"type": "string"}, "base_asset": {"type": "string"}, "quote_asset": {"type": "string"}, "settlement_asset": {"type": "string"}, "quantity_unit": {"type": "string"}, "spec_source_url": {"type": "string", "format": "uri"}, "spec_snapshot_sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"}, "spec_effective_start_utc": {"type": ["string", "null"], "format": "date-time"}, "spec_effective_end_exclusive_utc": {"type": ["string", "null"], "format": "date-time"}}
+    },
+    "coverage_start_utc": {"type": "string", "format": "date-time"},
+    "coverage_end_exclusive_utc": {"type": "string", "format": "date-time"},
+    "issued_at_utc": {"type": "string", "format": "date-time"},
+    "expires_at_utc": {"type": "string", "format": "date-time"},
+    "evaluation_id": {"type": ["string", "null"], "maxLength": 128},
+    "period_role": {"enum": ["admission", "development", "validation", "final_test", "track_a_frozen_evaluation"]}
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athena.local/schemas/athena_data_custody_trust_store.v1.schema.json",
+  "title": "Externally pinned Athena custody authorization trust store",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "trust_store_id", "keys"],
+  "properties": {
+    "schema_version": {"const": "athena.data-custody-trust-store.v1"},
+    "trust_store_id": {"type": "string", "minLength": 8},
+    "keys": {
+      "type": "object", "minProperties": 1,
+      "propertyNames": {"pattern": "^[A-Za-z0-9._-]{3,128}$"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "required": ["public_key_base64", "tracks", "workflows", "principals"],
+        "properties": {
+          "public_key_base64": {"type": "string", "minLength": 40},
+          "tracks": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["track_a", "track_b"]}},
+          "workflows": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 8}},
+          "principals": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 3}}
+        }
+      }
+    }
+  }
+}

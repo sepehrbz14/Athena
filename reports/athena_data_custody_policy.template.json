@@ -1,0 +1,27 @@
+{
+  "schema_version": "athena.data-custody-policy.v1",
+  "policy_id": "replace-with-independently-approved-policy-id",
+  "protected_periods": [
+    {
+      "start_utc": "2020-01-01T00:00:00Z",
+      "end_exclusive_utc": "2026-09-01T00:00:00Z",
+      "reason": "Existing Binance USD-M BTCUSDT development and previously examined target periods",
+      "applies_to": "temporal_same_instrument"
+    },
+    {
+      "start_utc": "2026-09-01T00:00:00Z",
+      "end_exclusive_utc": "2027-09-01T00:00:00Z",
+      "reason": "Reserved exclusively for frozen Track A volatility validation",
+      "applies_to": "all_track_b"
+    }
+  ],
+  "workflows": {
+    "track_a": "athena.frozen_volatility_independent_evaluation",
+    "track_b": "athena.track_b.independent_intelligence_research"
+  },
+  "track_a_root_id": "replace-with-track-a-root-id",
+  "track_b_root_id": "replace-with-track-b-root-id",
+  "track_a_reader_principal": "replace-with-track-a-evaluation-service-identity",
+  "track_b_admitter_principal": "replace-with-track-b-custodian-service-identity",
+  "track_b_reader_principal": "replace-with-track-b-research-service-identity"
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athena.local/schemas/athena_data_custody_policy.v1.schema.json",
+  "title": "Athena external custody policy",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "policy_id", "protected_periods", "workflows", "track_a_root_id", "track_b_root_id", "track_a_reader_principal", "track_b_admitter_principal", "track_b_reader_principal"],
+  "properties": {
+    "schema_version": {"const": "athena.data-custody-policy.v1"},
+    "policy_id": {"type": "string", "minLength": 8},
+    "protected_periods": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["start_utc", "end_exclusive_utc", "reason", "applies_to"], "properties": {"start_utc": {"type": "string", "format": "date-time"}, "end_exclusive_utc": {"type": "string", "format": "date-time"}, "reason": {"type": "string", "minLength": 8}, "applies_to": {"enum": ["temporal_same_instrument", "all_track_b"]}}}},
+    "workflows": {"type": "object", "additionalProperties": false, "required": ["track_a", "track_b"], "properties": {"track_a": {"const": "athena.frozen_volatility_independent_evaluation"}, "track_b": {"const": "athena.track_b.independent_intelligence_research"}}},
+    "track_a_root_id": {"type": "string", "minLength": 1},
+    "track_b_root_id": {"type": "string", "minLength": 1},
+    "track_a_reader_principal": {"type": "string", "minLength": 1},
+    "track_b_admitter_principal": {"type": "string", "minLength": 1},
+    "track_b_reader_principal": {"type": "string", "minLength": 1}
+  }
+}
