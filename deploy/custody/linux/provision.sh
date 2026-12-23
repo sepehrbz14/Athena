@@ -28,6 +28,7 @@ done
 groupadd --force athena-custody-admin
 groupadd --force athena-track-a
 groupadd --force athena-track-b
+groupadd --force athena-general-research
 ensure_user() {
  local n=$1 g=$2
  if ! id "$n" >/dev/null 2>&1; then useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --gid "$g" "$n"
@@ -37,17 +38,18 @@ ensure_user() {
  fi
 }
 ensure_user athena-track-a athena-track-a
+ensure_user athena-custody-admin athena-custody-admin
+ensure_user athena-general-research athena-general-research
 ensure_user athena-track-b-custodian athena-track-b
 ensure_user athena-track-b-research athena-track-b
-usermod -aG athena-custody-admin athena-track-a
-install -d -o athena-track-a -g athena-custody-admin -m 0750 "$TRACK_A_ROOT"
+install -d -o root -g athena-track-a -m 0550 "$TRACK_A_ROOT"
 install -d -o athena-track-b-custodian -g athena-track-b -m 0750 "$TRACK_B_ROOT"
-install -d -o root -g athena-custody-admin -m 0700 "$BACKUP_ROOT"
+install -d -o root -g athena-custody-admin -m 0750 "$BACKUP_ROOT"
 setfacl -b "$TRACK_A_ROOT" "$TRACK_B_ROOT" "$BACKUP_ROOT"
-setfacl -m u::rwx,g::r-x,o::--- "$TRACK_A_ROOT"
+setfacl -m u::r-x,g::r-x,o::--- "$TRACK_A_ROOT"
 setfacl -m u::rwx,g::r-x,o::---,u:athena-track-b-research:r-x,m::rwx,d:u::rwx,d:g::r-x,d:u:athena-track-b-research:r-x,d:m::rwx,d:o::--- "$TRACK_B_ROOT"
-setfacl -m u::rwx,g::---,o::--- "$BACKUP_ROOT"
-for pair in "$TRACK_A_ROOT:athena-track-a:athena-custody-admin" "$TRACK_B_ROOT:athena-track-b-custodian:athena-track-b" "$BACKUP_ROOT:root:athena-custody-admin"; do
+setfacl -m u::rwx,g::r-x,o::--- "$BACKUP_ROOT"
+for pair in "$TRACK_A_ROOT:root:athena-track-a" "$TRACK_B_ROOT:athena-track-b-custodian:athena-track-b" "$BACKUP_ROOT:root:athena-custody-admin"; do
  IFS=: read -r p u g <<< "$pair"; touch "$p/.athena-root-marker"; chown "$u:$g" "$p/.athena-root-marker"; chmod 0440 "$p/.athena-root-marker"
 done
 echo "root ACLs and identities provisioned; no data copied or replaced"
