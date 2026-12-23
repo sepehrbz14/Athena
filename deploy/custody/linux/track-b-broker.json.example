@@ -1,0 +1,29 @@
+{
+  "schema_version": "athena.custody-ipc-config.v1",
+  "service_id": "track-b-broker",
+  "track_b_root_id": "replace-with-provisioned-track-b-root-id",
+  "repository_root": "/opt/athena-custody/release",
+  "track_b_root": "/srv/athena/track-b",
+  "quarantine_root": "/srv/athena/track-b-quarantine",
+  "audit_log": "/var/lib/athena-custody/track-b/audit.jsonl",
+  "trust_store_path": "/etc/athena-custody/trust-store.json",
+  "trust_store_sha256": "replace_with_64_lowercase_hex_sha256",
+  "policy_path": "/etc/athena-custody/policy.json",
+  "policy_sha256": "replace_with_64_lowercase_hex_sha256",
+  "socket_path": "/run/athena-custody-broker/broker.sock",
+  "socket_group": "athena-track-b-ipc",
+  "peer_identities": [
+    {
+      "uid": 61003,
+      "os_username": "athena-track-b-custodian",
+      "principal": "track-b-custodian",
+      "operations": ["admit"]
+    },
+    {
+      "uid": 61004,
+      "os_username": "athena-track-b-research",
+      "principal": "track-b-research",
+      "operations": ["read"]
+    }
+  ]
+}

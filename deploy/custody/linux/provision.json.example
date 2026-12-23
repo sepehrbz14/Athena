@@ -1,0 +1,8 @@
+{
+  "repository_root": "/opt/athena-custody/release",
+  "track_a_root": "/srv/athena/track-a",
+  "track_b_root": "/srv/athena/track-b",
+  "quarantine_root": "/srv/athena/track-b-quarantine",
+  "audit_root": "/var/lib/athena-custody/track-b",
+  "backup_root": "/mnt/athena-custody-backup/athena"
+}

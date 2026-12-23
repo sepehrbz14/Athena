@@ -1,6 +1,6 @@
 # Backup, restore and rollback (operator procedure)
 
-Run only as the administrative maintenance identity on the dedicated host. Backup root must be a distinct mounted filesystem. Never include a real Track A package in synthetic acceptance.
+Run only as the administrative maintenance identity on the dedicated host. Backup root must be a distinct mounted filesystem and mode 0770 root:athena-custody-admin. Broker, custodian, Track A, Track B research, and general research identities must not have backup access. Never include a real Track A package in synthetic acceptance.
 
 1. Stop/lock the relevant service; record package IDs and manifest SHA-256 values.
 2. Copy immutable package trees to a new timestamped directory under BACKUP_ROOT using `rsync -a --numeric-ids --checksum`; refuse an existing destination.
@@ -11,4 +11,4 @@ Run only as the administrative maintenance identity on the dedicated host. Backu
 7. Record source and restored inventory hashes, mount IDs, ACL output and operator identity in the external audit service.
 8. Rollback: stop services, move the failed newly published object to a separately protected quarantine name, restore the previous content-addressed object into an empty staging directory, verify all hashes, reapply ACLs, then atomically rename. Never overwrite or delete the original backup.
 
-This procedure does not provide WORM by itself. Retention and deletion resistance depend on the separately administered backup/audit service and storage policy.
+This procedure does not provide WORM by itself. The current broker stores a local hash-chained audit file; retention and deletion resistance depend on a separately administered backup/audit service and storage policy. GitHub CI does not verify independent production restoration.

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athena.local/schemas/athena_custody_ipc_config.v1.schema.json",
+  "title": "Pinned Track B custody service configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "service_id", "track_b_root_id", "repository_root", "track_b_root", "quarantine_root", "audit_log", "trust_store_path", "trust_store_sha256", "policy_path", "policy_sha256", "socket_path", "socket_group", "peer_identities"],
+  "properties": {
+    "schema_version": {"const": "athena.custody-ipc-config.v1"},
+    "service_id": {"const": "track-b-broker"},
+    "track_b_root_id": {"type": "string", "minLength": 1},
+    "repository_root": {"type": "string", "pattern": "^/"},
+    "track_b_root": {"type": "string", "pattern": "^/"},
+    "quarantine_root": {"type": "string", "pattern": "^/"},
+    "audit_log": {"type": "string", "pattern": "^/"},
+    "trust_store_path": {"type": "string", "pattern": "^/"},
+    "trust_store_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "policy_path": {"type": "string", "pattern": "^/"},
+    "policy_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "socket_path": {"type": "string", "pattern": "^/"},
+    "socket_group": {"const": "athena-track-b-ipc"},
+    "peer_identities": {
+      "type": "array", "minItems": 2, "maxItems": 2,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["uid", "os_username", "principal", "operations"],
+        "properties": {
+          "uid": {"type": "integer", "minimum": 1},
+          "os_username": {"enum": ["athena-track-b-custodian", "athena-track-b-research"]},
+          "principal": {"enum": ["track-b-custodian", "track-b-research"]},
+          "operations": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["admit", "read"]}}
+        }
+      }
+    }
+  }
+}

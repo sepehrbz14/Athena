@@ -13,6 +13,7 @@ dependencies = ["jsonschema>=4.18,<5", "cryptography>=42,<47", "numpy>=2.1,<3"]
 athena-portfolio = "crypto_bot.portfolio_cli:main"
 athena-paper-replay = "crypto_bot.portfolio_paper_replay:main"
 athena-evaluation-readiness = "crypto_bot.evaluation_readiness:main"
+athena-custody-service = "crypto_bot.custody_ipc:service_main"
 
 [project.optional-dependencies]
 test = []
