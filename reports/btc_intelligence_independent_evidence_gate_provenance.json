@@ -1,0 +1,121 @@
+{
+  "schema_version": "athena.btc_intelligence_evidence_gate_provenance.v1",
+  "created_at_utc": "2026-12-23T10:16:17Z",
+  "base_commit": "cc8dd8726ba84472bb492db02d0d03416d630a26",
+  "branch": "codex/btc-intelligence-independent-evidence-gate",
+  "scope": "documentation and protocol record only; no data or model computation",
+  "reserved_extension_accessed": false,
+  "restricted_data_searched_or_accessed": false,
+  "dataset_commitment": {
+    "path": "G:\\Athena's Datasets\\binance_usdm_btcusdt_20261213\\normalized\\candles_15m.csv",
+    "sha256": "2d97200197da72fa7c255c1e081411f1f913355f078d0472503d8dc5f0f37397",
+    "verification_basis": "prior accepted synthesis; physical dataset not opened or rehashed for this milestone"
+  },
+  "prior_research_inventory": {
+    "path": "reports/btc_intelligence_research_provenance.json",
+    "bytes": 8059,
+    "sha256": "8162c9e635cc4269fe8614b1362a343708fbf4c18b21e9f6552a4d33f31813ff",
+    "listed_entries": 44,
+    "entries_reverified": 44,
+    "verification_result": "all recorded byte counts and SHA-256 values matched the repository"
+  },
+  "sources": [
+    {
+      "path": ".gitattributes",
+      "bytes": 1252,
+      "sha256": "5205baf210dbcc263856cadb5ade0a69c53f8cd1e316731083944aa64bab7c9c"
+    },
+    {
+      "path": "reports/btc_intelligence_research_synthesis.md",
+      "bytes": 21106,
+      "sha256": "7499cf926f6cf828ad38385504b48182d6bb3e0138a3a48f116ae46abe11f956"
+    },
+    {
+      "path": "reports/btc_intelligence_research_provenance.json",
+      "bytes": 8059,
+      "sha256": "8162c9e635cc4269fe8614b1362a343708fbf4c18b21e9f6552a4d33f31813ff"
+    },
+    {
+      "path": "reports/btc_volatility_independent_validation_report.md",
+      "bytes": 4216,
+      "sha256": "fce08003e651e70c99a11bd92da5ab33d4359a1db35985b3c437672565e6bf6a"
+    },
+    {
+      "path": "reports/btc_volatility_independent_validation_20261214/candidate_configurations.json",
+      "bytes": 2020,
+      "sha256": "8b893e6dc1dc844d39ed9bf73837ed7251814b1e0154d88913d335b77ef51943"
+    },
+    {
+      "path": "reports/btc_volatility_independent_validation_20261214/data_gate.json",
+      "bytes": 1867,
+      "sha256": "5027bd13da32f1f954f309909abbb1019973c3e4d7b2f9395a51bce66b6ac5aa"
+    },
+    {
+      "path": "reports/btc_intelligence_data_acquisition_extension_report.md",
+      "bytes": 4209,
+      "sha256": "4c434bdcdfb91ad5d704fcb0aa735fca8d9880fdc411e56e63dc7f468cea21f0"
+    },
+    {
+      "path": "reports/btc_independent_validation_data_maintenance_20261222.md",
+      "bytes": 7235,
+      "sha256": "b0fa05224a8759e918dbc0b360d79af04039e2f15af7a95068803bfae350c314"
+    },
+    {
+      "path": "reports/athena_ai_data_schemas/athena2_btc_15m_candle.v1.schema.json",
+      "bytes": 1987,
+      "sha256": "b0fc4b8935d103df5c41ed8c5945168ee181b226b5d29bf1eb1b8a5942f20ed8"
+    },
+    {
+      "path": "tools/acquire_btc_market_data.py",
+      "bytes": 16169,
+      "sha256": "fc4085e3224d66c0d8314da1797bee2aa9e6897c8bcc2626c63884c33a5854c7"
+    },
+    {
+      "path": "tools/validate_btc_dataset_extension.py",
+      "bytes": 6940,
+      "sha256": "6b6423926c0b6812dc7baa72665562753fcea0c00bb419e0c4ddff8c74f91c02"
+    },
+    {
+      "path": "crypto_bot/intelligence/_validation.py",
+      "bytes": 1719,
+      "sha256": "0df81ff58288d8236c8f0deb39c2462db79f3fd1e936918bcc38c5391645c5b6"
+    },
+    {
+      "path": "reports/btc_regime_research_report.md",
+      "bytes": 5591,
+      "sha256": "4c315a998c8d52a6fe7fc128e8c5d97e9324c995305d4afb194c5e8b2aa8aca9"
+    },
+    {
+      "path": "reports/btc_trend_research_methodology.md",
+      "bytes": 10301,
+      "sha256": "b90ccf338a5e42f6bcff34f4b5ecf1f198d1a942fded0cbc87de8ca18a122367"
+    },
+    {
+      "path": "reports/btc_momentum_research_methodology.md",
+      "bytes": 12867,
+      "sha256": "7a1afc784789273eefb5dc509d69392ce296284bdf8928cfadd6241d682c76c3"
+    },
+    {
+      "path": "reports/btc_multisignal_research_methodology.md",
+      "bytes": 7827,
+      "sha256": "045808c0f6d164d1a60f7ec2dd11bf010f09a31dd2c0cc601290430d9ba6fa11"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "reports/btc_intelligence_independent_evidence_and_construct_gate.md",
+      "bytes": 24051,
+      "sha256": "e0d10284834a8c130721f21c4c45f9145a39c80133c71bd142a0883c8edc092c"
+    },
+    {
+      "path": "reports/btc_intelligence_independent_evidence_gate_protocol.v1.json",
+      "bytes": 6816,
+      "sha256": "3655204262bfbc6f9c6d15a30c11451ab7c16dc6426d89b4e9e4b34f212842ea"
+    }
+  ],
+  "notes": [
+    "Track A status is transcribed from the accepted 2026-12-22 maintenance report; its reserved raw package was not accessed.",
+    "New text deliverables are pinned to LF using .gitattributes for stable byte-level checksums.",
+    "The output hashes are also covered by the detached checksum file; this manifest does not self-hash."
+  ]
+}

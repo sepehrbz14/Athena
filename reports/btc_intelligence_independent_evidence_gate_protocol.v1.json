@@ -1,0 +1,151 @@
+{
+  "schema_version": "athena.btc_intelligence_independent_evidence_gate.v1",
+  "created_at_utc": "2026-12-23T10:16:17Z",
+  "accepted_synthesis_commit": "cc8dd8726ba84472bb492db02d0d03416d630a26",
+  "scope": "research protocol and data eligibility only; no model training, tuning, or scoring",
+  "reserved_extension_accessed": false,
+  "restricted_data_searched_or_accessed": false,
+  "track_a_frozen_volatility_validation": {
+    "status": "blocked_incomplete_reserved_window",
+    "window_start_utc": "2026-09-01T00:00:00Z",
+    "window_end_exclusive_utc": "2027-09-01T00:00:00Z",
+    "window_months_required": 12,
+    "complete_months_recorded_as_of_utc": "2026-12-22T00:00:00Z",
+    "complete_months_recorded": [
+      "2026-09",
+      "2026-10",
+      "2026-11"
+    ],
+    "months_remaining_as_recorded": 9,
+    "record_basis": "accepted acquisition and maintenance reports; reserved raw package not opened in this milestone",
+    "frozen_candidate_configuration": "reports/btc_volatility_independent_validation_20261214/candidate_configurations.json",
+    "frozen_data_gate": "reports/btc_volatility_independent_validation_20261214/data_gate.json",
+    "sample_requirements": {
+      "overall_origins_min": 100,
+      "condition_origins_min": 50,
+      "high_volatility_origins_min": 100
+    },
+    "authorized_operations": [
+      "routine official archive acquisition",
+      "publisher checksum verification",
+      "coverage and candle-integrity checks"
+    ],
+    "prohibited_operations": [
+      "feature exploration",
+      "forecasting",
+      "scoring",
+      "tuning",
+      "model selection",
+      "repurposing as general intelligence data"
+    ],
+    "protocol_mutated": false
+  },
+  "track_b_general_intelligence": {
+    "status": "blocked_no_eligible_independent_period_identified",
+    "eligible_period_identified": false,
+    "reason": "prior studies share examined 2020-01 through 2026-08-31 history; the known later extension is reserved exclusively for Track A",
+    "development_source_documented": {
+      "market": "Binance USD-M BTCUSDT perpetual",
+      "timeframe": "15m",
+      "rows": 233760,
+      "first_open_utc": "2020-01-01T00:00:00Z",
+      "last_open_utc": "2026-08-31T23:45:00Z",
+      "normalized_sha256": "2d97200197da72fa7c255c1e081411f1f913355f078d0472503d8dc5f0f37397",
+      "fact_basis": "accepted synthesis; source was not reopened or rehashed in this milestone"
+    },
+    "required_handoff": [
+      "official same-market identity",
+      "monthly raw archives and publisher checksums",
+      "normalized hash",
+      "exact UTC coverage",
+      "continuity and OHLCV validation",
+      "prior-input and target-window overlap register",
+      "written ordinary/nonrestricted classification"
+    ],
+    "reserved_track_a_data_allowed": false
+  },
+  "constructs_proposed_for_future_freeze": {
+    "common_origin": {
+      "source_interval_minutes": 15,
+      "decision_availability": "candle open time + 15 minutes",
+      "features_include_origin_candle": true,
+      "future_returns_start_after_origin": true,
+      "gap_policy": "exclude and count any origin whose required feature or target window crosses a missing interval; never fill"
+    },
+    "direction": {
+      "horizons_bars": [
+        96,
+        288,
+        672
+      ],
+      "formula": "F(i,H)=sum(k=1..H, ln(C(i+k)/C(i+k-1)))",
+      "labels": {
+        "up": "F>0",
+        "down": "F<0",
+        "neutral": "F==0"
+      },
+      "neutral_handling": "count exact-zero outcomes and exclude from binary up/down scoring",
+      "near_zero_deadband": "not specified; any future deadband needs an external rationale and pre-test freeze"
+    },
+    "path_persistence": {
+      "status": "proposed operational construct; not ground truth",
+      "origin_direction": "d(i)=sign(ln(C(i)/C(i-H)))",
+      "formula": "A(i,H)=count(k=1..H where d(i)*r(i+k)>0)/H",
+      "continuation": "A>0.5",
+      "noncontinuation": "A<0.5",
+      "tie": "A==0.5 is ambiguous",
+      "origin_neutral": "d(i)==0 is undefined, report separately",
+      "path_efficiency_distinct": "abs(F)/sum(abs(future returns)); continuous straightness, not directional persistence"
+    },
+    "volatility": {
+      "realized_variance": "RV(i,H)=sum(k=1..H, r(i+k)^2)",
+      "realized_volatility": "sqrt(RV(i,H))",
+      "forecast": "Vhat(i,H) must be generated at origin from origin-available data only",
+      "expansion_ratio": "sqrt(RV(i,H)/H)/sqrt(RV_past(i,L)/L), where trailing L ends at origin",
+      "events": "X>1 expansion and X<1 contraction relative to specified trailing scale; binary high-volatility threshold requires external rationale or development-only freeze"
+    },
+    "market_structure": {
+      "state_partition_is_ground_truth": false,
+      "candidate_labels": [
+        "bull_trend",
+        "bear_trend",
+        "range",
+        "breakout_at_origin",
+        "confirmed_reversal_structure_at_origin",
+        "ambiguous_or_insufficient"
+      ],
+      "future_reversal_is_separate_target": true,
+      "annotation_if_used": {
+        "raters": 3,
+        "blinded": true,
+        "context": "fixed-length price-only history ending at origin; no future bars or candidate outputs",
+        "reliability": "nominal Krippendorff alpha point >=0.80 and 95% lower bound >=0.67 for confirmatory scoring; 0.67-0.80 exploratory only; below 0.67 no ground-truth-like classifier score",
+        "ratings_locked_before_adjudication": true
+      }
+    }
+  },
+  "track_b_proposed_experimental_design": {
+    "status": "proposal_not_frozen_and_not_run",
+    "minimum_contiguous_eligible_data_months": 48,
+    "minimum_split_months": {
+      "development": 24,
+      "validation_calibration": 12,
+      "untouched_test": 12
+    },
+    "target_windows_purged_at_boundaries": true,
+    "embargo_bars": "at least maximum target horizon",
+    "selection": "one candidate and one horizon-matched strongest simple baseline selected using development/validation only; lock a single primary contrast before test access",
+    "primary_categorical_metric": "balanced_accuracy",
+    "meaningful_improvement_floor": 0.02,
+    "meaningful_improvement_unit": "absolute balanced accuracy",
+    "paired_uncertainty": {
+      "method": "moving block bootstrap",
+      "block_length_daily_origins": 14,
+      "minimum_effective_blocks": 20,
+      "minimum_class_or_condition_n": 100
+    },
+    "multiplicity": "one primary contrast; Holm correction across preregistered secondary horizon/construct family",
+    "test_reuse": "forbidden as untouched evidence after first outcome access"
+  },
+  "decision": "No independent experiment is eligible to run under this milestone. Track A remains under its frozen gate; Track B needs a distinct ordinary, provenance-verified, nonrestricted period and a pre-outcome construct/protocol freeze."
+}
