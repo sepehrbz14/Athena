@@ -27,6 +27,7 @@
       "S"
     ]
   },
+  "feature_extractor_sha256": "8854390dde772f371167d5b3ad1c8cef2328e1a7e31bf1d97e5417ceb89a7fb0",
   "folds": [
     [
       2023,
@@ -54,7 +55,7 @@
   "methodology_sha256": "045808c0f6d164d1a60f7ec2dd11bf010f09a31dd2c0cc601290430d9ba6fa11",
   "portfolio_evaluation": false,
   "reserved_extension_read": false,
-  "runner_sha256": "380560011d6fd61bb311e808b3223ebce84f1a8b9ab00d24f11a1fe18585bcaa",
+  "runner_sha256": "77ea88af7404b2f88062a9c421617a02378337523267acb71076a12a9df3b4aa",
   "source_first_utc": "2020-01-01T00:00:00+00:00",
   "source_last_utc": "2026-08-31T23:45:00+00:00",
   "source_rows": 233760,

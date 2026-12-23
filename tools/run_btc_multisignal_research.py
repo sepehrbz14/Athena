@@ -170,6 +170,12 @@ def run(source:Path,out:Path):
     groups={}
     for r in forecasts:
         for key in ((r['task'],r['horizon_days'],r['fold'],r['model']),(r['task'],r['horizon_days'],r['model']), (r['task'],r['horizon_days'],r['model'],r['condition']), (r['task'],r['horizon_days'],r['model'],r['vol_condition'])): groups.setdefault(key,[]).append(r)
+    for task in ('direction','persistence'):
+      for h in H:
+       models={r['model'] for r in forecasts if r['task']==task and r['horizon_days']==h}
+       for model in models:
+        for label in ('bull','bear','range','mixed','low','normal','high'):
+         groups.setdefault((task,h,model,label),[])
     met=[]
     for k,rs in groups.items(): met.append(dict(zip(('task','horizon_days','fold','model') if len(k)==4 and isinstance(k[2],int) else ('task','horizon_days','model','stratum') if len(k)==4 else ('task','horizon_days','model'),k),**metrics(rs)))
     wc(out/'metrics.csv',met)
@@ -180,7 +186,8 @@ def run(source:Path,out:Path):
             bucket=min(9,int(r['probability_positive']*10));calibration.append({'task':r['task'],'horizon_days':r['horizon_days'],'fold':r['fold'],'model':r['model'],'bin':bucket,'probability':r['probability_positive'],'actual':r['actual']})
     wc(out/'calibration_observations.csv',calibration)
     method=Path('reports/btc_multisignal_research_methodology.md')
-    manifest={"source_sha256":SOURCE_SHA,"source_rows":len(cs),"source_first_utc":cs[0].timestamp.isoformat(),"source_last_utc":cs[-1].timestamp.isoformat(),"methodology_sha256":hashlib.sha256(method.read_text(encoding='utf-8').replace('\r\n','\n').encode()).hexdigest(),"runner_sha256":hashlib.sha256(Path(__file__).read_text(encoding='utf-8').replace('\r\n','\n').encode()).hexdigest(),"forecast_rows":len(forecasts),"folds":FOLDS,"horizons_days":H,"family_sets":{k:list(v) for k,v in FAMILY_SETS.items()},"uncertainty":{"block_origins":14,"replicates":1000,"seed":20261224,"holm_family":"task x horizon x metric; 3 preregistered primary comparisons"},"reserved_extension_read":False,"portfolio_evaluation":False}
+    extractor=Path('crypto_bot/intelligence/multi_signal.py')
+    manifest={"source_sha256":SOURCE_SHA,"source_rows":len(cs),"source_first_utc":cs[0].timestamp.isoformat(),"source_last_utc":cs[-1].timestamp.isoformat(),"methodology_sha256":hashlib.sha256(method.read_text(encoding='utf-8').replace('\r\n','\n').encode()).hexdigest(),"runner_sha256":hashlib.sha256(Path(__file__).read_text(encoding='utf-8').replace('\r\n','\n').encode()).hexdigest(),"feature_extractor_sha256":hashlib.sha256(extractor.read_text(encoding='utf-8').replace('\r\n','\n').encode()).hexdigest(),"forecast_rows":len(forecasts),"folds":FOLDS,"horizons_days":H,"family_sets":{k:list(v) for k,v in FAMILY_SETS.items()},"uncertainty":{"block_origins":14,"replicates":1000,"seed":20261224,"holm_family":"task x horizon x metric; 3 preregistered primary comparisons"},"reserved_extension_read":False,"portfolio_evaluation":False}
     (out/'manifest.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n',encoding='utf-8',newline='\n')
     report=["# BTC Multi-Signal Information Research", "",f"Source SHA-256: `{SOURCE_SHA}`; rows={len(cs)}; coverage={cs[0].timestamp.isoformat()} through {cs[-1].timestamp.isoformat()}.",f"Methodology SHA-256: `{manifest['methodology_sha256']}`. Walk-forward rows: {len(forecasts)}.","Reserved extension read: false. Portfolio evaluation: false.","","## Pooled results","","See `metrics.csv` for every fold and condition. Higher balanced accuracy and macro-F1 are better; lower Brier is better.","","| Task | Horizon | Model | N | Balanced accuracy | Macro-F1 | Brier |","|---|---:|---|---:|---:|---:|---:|"]
     for x in met:
@@ -189,7 +196,7 @@ def run(source:Path,out:Path):
     report += ["## Readiness","","**Not ready.** No combined model demonstrates Holm-adjusted incremental improvement on two horizons. The largest apparent gain is M+V over M for 7d persistence (balanced-accuracy delta 0.039; raw 95% block CI 0.004 to 0.073), but its Holm-adjusted p is 0.078 and corrected interval includes zero. Full M+V+S is below the training-selected single family for persistence at all three horizons and its direction gains are small with intervals containing zero. This development-only evidence does not establish useful complementarity or independent validation.",""]
     (out/'research_report.md').write_text('\n'.join(report),encoding='utf-8',newline='\n')
     Path('reports/btc_multisignal_research_report.md').write_text('\n'.join(report),encoding='utf-8',newline='\n')
-    inventory={"source_input_sha256":SOURCE_SHA,"methodology_sha256":manifest['methodology_sha256'],"runner_sha256":manifest['runner_sha256'],"outputs":{p.name:sha(p) for p in out.iterdir() if p.is_file() and p.name!='checksums.json'}}
+    inventory={"source_input_sha256":SOURCE_SHA,"methodology_sha256":manifest['methodology_sha256'],"runner_sha256":manifest['runner_sha256'],"feature_extractor_sha256":manifest['feature_extractor_sha256'],"outputs":{p.name:sha(p) for p in out.iterdir() if p.is_file() and p.name!='checksums.json'}}
     (out/'checksums.json').write_text(json.dumps(inventory,indent=2,sort_keys=True)+'\n',encoding='utf-8',newline='\n')
     return manifest
 def main():

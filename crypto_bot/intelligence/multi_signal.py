@@ -57,14 +57,16 @@ def extract_multisignal(candles: Sequence[Candle], *, ewma_lambda: float = 0.94)
         structures.extend(((closes[-1]-low)/max(high-low, eps),
                            (closes[-1]-high)/max(closes[-1],eps),
                            (closes[-1]-low)/max(closes[-1],eps)))
-    prior = tail[-(7*96+1):-1]
+    # Breakout reference excludes both the signal candle and the preceding
+    # candle whose close is being checked for a failed breakout.
+    prior = tail[-(7*96+2):-2]
     prior_high, prior_low = max(c.high for c in prior), min(c.low for c in prior)
     prior_close = tail[-2].close
     current_high, current_low = max(c.high for c in tail[-7*96:]), min(c.low for c in tail[-7*96:])
     structures.extend((ranges[-1] / max(fsum(ranges[-7*96:])/(7*96), eps),
                        float(closes[-1] > prior_high), float(closes[-1] < prior_low),
-                       float(prior_close > prior_high and closes[-1] <= current_high),
-                       float(prior_close < prior_low and closes[-1] >= current_low)))
+                       float(prior_close > prior_high and closes[-1] <= prior_high),
+                       float(prior_close < prior_low and closes[-1] >= prior_low)))
     last = tail[-1]
     return MultiSignalSnapshot(last.timestamp, snap.available_at, m, v, tuple(structures),
         tuple([f"return_{x}d" for x in (1,3,7,14,30)] + [f"z_{x}d" for x in (1,3,7,14,30)]

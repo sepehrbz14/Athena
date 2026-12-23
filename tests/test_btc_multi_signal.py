@@ -24,10 +24,14 @@ class BTCMultiSignalTests(unittest.TestCase):
         root=Path(__file__).resolve().parents[1]/"reports"/"btc_multisignal_research_artifacts"
         manifest=json.loads((root/"manifest.json").read_text(encoding="utf-8"))
         inventory=json.loads((root/"checksums.json").read_text(encoding="utf-8"))
+        repo=Path(__file__).resolve().parents[1]
+        self.assertIn("feature_extractor_sha256",inventory)
         with (root/"forecasts.csv").open(encoding="utf-8",newline="") as f: forecasts=list(csv.DictReader(f))
         with (root/"paired_block_bootstrap.csv").open(encoding="utf-8",newline="") as f: comparisons=list(csv.DictReader(f))
         self.assertEqual(len(forecasts),manifest["forecast_rows"])
         self.assertEqual(len(comparisons),54)
+        with (root/"metrics.csv").open(encoding="utf-8",newline="") as f: metric_rows=list(csv.DictReader(f))
+        self.assertTrue(any(x.get("stratum")=="bear" and x.get("n")=="0" for x in metric_rows))
         self.assertTrue(all(int(x["n_blocks_bootstrap"])==1000 for x in comparisons))
         self.assertEqual(inventory["source_input_sha256"],"2d97200197da72fa7c255c1e081411f1f913355f078d0472503d8dc5f0f37397")
         for name,digest in inventory["outputs"].items(): self.assertEqual(hashlib.sha256((root/name).read_bytes()).hexdigest(),digest,name)
@@ -60,6 +64,15 @@ class BTCMultiSignalTests(unittest.TestCase):
             old=data[i]; p=old.close*math.exp(-.01*(i-origin))
             altered[i]=Candle(old.timestamp,p,p*1.001,p*.999,p,old.volume)
         self.assertEqual(first,extract_multisignal(altered[:origin+1]))
+
+    def test_failed_breakout_uses_extreme_before_breakout_candle(self):
+        data=candles()
+        previous=data[-2]; current=data[-1]
+        data[-2]=Candle(previous.timestamp,120,121,119,120,1)
+        data[-1]=Candle(current.timestamp,100,101,99,100,1)
+        snapshot=extract_multisignal(data)
+        self.assertEqual(snapshot.structure[-2],1.0)
+        self.assertEqual(snapshot.structure[-1],0.0)
 
     def test_rejects_insufficient_gapped_invalid_configuration_and_data(self):
         with self.assertRaisesRegex(ValueError,"insufficient history"): extract_multisignal(candles(2880))
