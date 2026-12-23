@@ -64,6 +64,12 @@ Hosted GitHub Actions run [157](https://github.com/sepehrbz14/Athena/actions/run
 
 ## Deployment prerequisites
 
+## Period-role enforcement and one-shot sealing
+
+Track B admission accepts only `operation=admit` with `period_role=admission`. Track B reads accept only `operation=read` with `development`, `validation`, or `final_test`. Track A reads accept only `operation=read` with `track_a_frozen_evaluation`.
+
+Every Track B read start is recorded as period-consumption evidence. Overlapping development access prevents later validation or final-test designation. Overlapping validation or final-test access prevents later development and all later validation/final-test access, including a new grant with the same evaluation ID. This is intentionally one-shot; a result cannot be adaptively re-read under the same ID. Non-overlapping periods remain eligible. The broker verifies the complete audit chain before applying these rules. An interrupted consumption write leaves the access-start event, which blocks replay; audit corruption blocks access.
+
 The code is a gate for cooperating Athena workflows, not an operating-system security boundary. Production activation requires all of the following:
 
 1. Provision Track A and Track B on distinct storage roots outside the checkout. Verify that roots and backups do not overlap.

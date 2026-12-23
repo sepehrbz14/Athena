@@ -359,14 +359,100 @@ class DataCustodyTests(unittest.TestCase):
                                  authorization=first, period_role="validation")
         second = self._grant(manifest, raw_manifest, operation="read", authorization_id="read-development-0001",
                              period_role="development")
-        with self.assertRaisesRegex(custody.CustodyError, "previously evaluated"):
+        with self.assertRaisesRegex(custody.CustodyError, "one-shot"):
             self.broker.open_dataset(track="track_b", dataset_id=manifest["dataset_id"],
                                      authorization=second, period_role="development")
         duplicate_evaluation = self._grant(manifest, raw_manifest, operation="read", authorization_id="read-validation-2-0001",
                                            period_role="validation", evaluation_id="evaluation-two")
-        with self.assertRaisesRegex(custody.CustodyError, "previously evaluated"):
+        with self.assertRaisesRegex(custody.CustodyError, "one-shot"):
             self.broker.open_dataset(track="track_b", dataset_id=manifest["dataset_id"],
                                      authorization=duplicate_evaluation, period_role="validation")
+
+    def test_development_access_seals_interval_against_validation_and_final_test(self):
+        for role in ("validation", "final_test"):
+            with self.subTest(role=role):
+                package, manifest, raw_manifest = self._package(admission_id=f"admit-dev-first-{role}")
+                self._admit(package, manifest, raw_manifest)
+                development = self._grant(manifest, raw_manifest, operation="read",
+                                          authorization_id=f"dev-first-{role}-0001", period_role="development")
+                self.broker.open_dataset(track="track_b", dataset_id=manifest["dataset_id"],
+                                         authorization=development, period_role="development")
+                held_out = self._grant(manifest, raw_manifest, operation="read",
+                                       authorization_id=f"held-out-{role}-0001", period_role=role,
+                                       evaluation_id=f"eval-{role}")
+                with self.assertRaisesRegex(custody.CustodyError, "development period"):
+                    self.broker.open_dataset(track="track_b", dataset_id=manifest["dataset_id"],
+                                             authorization=held_out, period_role=role)
+
+    def test_validation_is_one_shot_even_for_same_evaluation_id(self):
+        _, manifest, raw_manifest = self._admit_valid()
+        first = self._grant(manifest, raw_manifest, operation="read", authorization_id="validation-one-0001",
+                            period_role="validation", evaluation_id="same-evaluation")
+        self.broker.open_dataset(track="track_b", dataset_id=manifest["dataset_id"],
+                                 authorization=first, period_role="validation")
+        for eval_id, auth_id in (("same-evaluation", "validation-same-eval-02"),
+                                 ("different-evaluation", "validation-other-eval-03")):
+            repeated = self._grant(manifest, raw_manifest, operation="read", authorization_id=auth_id,
+                                   period_role="validation", evaluation_id=eval_id)
+            with self.assertRaisesRegex(custody.CustodyError, "one-shot"):
+                self.broker.open_dataset(track="track_b", dataset_id=manifest["dataset_id"],
+                                         authorization=repeated, period_role="validation")
+
+    def test_nonoverlapping_development_and_validation_periods_are_allowed(self):
+        _, manifest_a, bytes_a = self._admit_valid()
+        development = self._grant(manifest_a, bytes_a, operation="read", authorization_id="nonoverlap-dev-01",
+                                  period_role="development")
+        self.broker.open_dataset(track="track_b", dataset_id=manifest_a["dataset_id"],
+                                 authorization=development, period_role="development")
+        package, manifest_b, bytes_b = self._package(start="2027-09-01T00:30:00Z",
+                                                     admission_id="admit-nonoverlap-0002")
+        self._admit(package, manifest_b, bytes_b)
+        validation = self._grant(manifest_b, bytes_b, operation="read", authorization_id="nonoverlap-val-01",
+                                 period_role="validation", evaluation_id="nonoverlap-eval")
+        self.broker.open_dataset(track="track_b", dataset_id=manifest_b["dataset_id"],
+                                 authorization=validation, period_role="validation")
+
+    def test_track_b_read_rejects_admission_role(self):
+        _, manifest, raw_manifest = self._admit_valid()
+        admission_role_read = self._grant(manifest, raw_manifest, operation="read", authorization_id="read-admission-role-01",
+                                          period_role="admission")
+        with self.assertRaises(custody.CustodyError):
+            self.broker.open_dataset(track="track_b", dataset_id=manifest["dataset_id"],
+                                     authorization=admission_role_read, period_role="admission")
+
+    def test_track_a_rejects_role_and_operation_mismatch(self):
+        package, manifest, raw_manifest = self._package(track="track_a")
+        digest = hashlib.sha256(raw_manifest).hexdigest()
+        target = self.track_a / manifest["dataset_id"] / digest
+        target.mkdir(parents=True)
+        (target / "manifest.json").write_bytes(raw_manifest)
+        for operation, role, access_role in (("read", "development", "development"),
+                                             ("admit", "track_a_frozen_evaluation", "track_a_frozen_evaluation")):
+            grant = self._grant(manifest, raw_manifest, track="track_a", operation=operation,
+                                authorization_id=f"track-a-mismatch-{operation}-01", period_role=role)
+            with self.assertRaises(custody.CustodyError):
+                self.broker.open_dataset(track="track_a", dataset_id=manifest["dataset_id"],
+                                         authorization=grant, period_role=access_role)
+
+    def test_interrupted_authorization_consumption_fails_closed(self):
+        _, manifest, raw_manifest = self._admit_valid()
+        grant = self._grant(manifest, raw_manifest, operation="read", authorization_id="read-interrupted-consume-01",
+                            period_role="validation", evaluation_id="interrupted-consumption")
+        original_append = self.broker._append_locked
+
+        def fail_on_consumed(events, **kwargs):
+            if kwargs["event_type"] == "authorization_consumed":
+                raise OSError("synthetic interruption during consumption record")
+            return original_append(events, **kwargs)
+
+        with patch.object(self.broker, "_append_locked", side_effect=fail_on_consumed):
+            with self.assertRaises(custody.CustodyError):
+                self.broker.open_dataset(track="track_b", dataset_id=manifest["dataset_id"],
+                                         authorization=grant, period_role="validation")
+        self.assertTrue(any(event["event_type"] == "dataset_access_started" for event in self.broker.verify_audit()))
+        with self.assertRaisesRegex(custody.CustodyError, "already been consumed"):
+            self.broker.open_dataset(track="track_b", dataset_id=manifest["dataset_id"],
+                                     authorization=grant, period_role="validation")
 
     def test_path_traversal_and_admitted_file_mutation_are_detected(self):
         final, manifest, raw_manifest = self._admit_valid()

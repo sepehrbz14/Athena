@@ -664,13 +664,19 @@ class CustodyBroker:
                 if period_role in ("validation", "final_test") and not evaluation_id:
                     raise CustodyError("EVALUATION_ID_REQUIRED", "validation and final-test access require an evaluation ID")
                 for row in events:
-                    if (row.get("track") == "track_b" and row.get("period_role") in ("validation", "final_test")
-                            and row.get("outcome") == "granted" and row.get("period_start_utc") and row.get("period_end_exclusive_utc")):
-                        old_start = _utc(row["period_start_utc"], "audit period start")
-                        old_end = _utc(row["period_end_exclusive_utc"], "audit period end")
-                        if (_intervals_overlap(start, end, old_start, old_end)
-                                and (period_role in ("development", "admission") or row.get("evaluation_id") != evaluation_id)):
-                            raise CustodyError("PERIOD_ALREADY_CONSUMED", "a previously evaluated Track B period cannot be reused")
+                    old_role = row.get("period_role")
+                    if (row.get("track") != "track_b" or row.get("event_type") != "dataset_access_started"
+                            or old_role not in ("development", "validation", "final_test")
+                            or not row.get("period_start_utc") or not row.get("period_end_exclusive_utc")):
+                        continue
+                    old_start = _utc(row["period_start_utc"], "audit period start")
+                    old_end = _utc(row["period_end_exclusive_utc"], "audit period end")
+                    if not _intervals_overlap(start, end, old_start, old_end):
+                        continue
+                    if old_role == "development" and period_role in ("validation", "final_test"):
+                        raise CustodyError("PERIOD_ALREADY_CONSUMED", "a development period cannot later be designated validation or final test")
+                    if old_role in ("validation", "final_test") and period_role in ("development", "validation", "final_test"):
+                        raise CustodyError("PERIOD_ALREADY_CONSUMED", "a validation or final-test period is one-shot and cannot be reused")
             self._append_locked(events, event_type=event_type, outcome="granted", track=grant["track"],
                                 dataset_id=dataset_id, authorization_id=grant["authorization_id"],
                                 manifest_sha256=manifest_hash, reason_code=None, start=start, end=end,
@@ -849,6 +855,10 @@ class CustodyBroker:
                 raise CustodyError("TRACK_ROLE_MISMATCH", "Track B cannot use the Track A evaluation role")
             if grant.get("period_role") != period_role:
                 raise CustodyError("AUTHORIZATION_PERIOD_ROLE_MISMATCH", "signed authorization does not permit this period role")
+            allowed_roles = ({"track_a_frozen_evaluation"} if track == "track_a" else
+                             {"development", "validation", "final_test"})
+            if grant["operation"] != "read" or period_role not in allowed_roles:
+                raise CustodyError("AUTHORIZATION_PERIOD_ROLE_MISMATCH", "read operation and period role are incompatible for this track")
             self._reserve_authorization(grant, authorization_sha256=envelope_hash, event_type="dataset_access_started",
                                         dataset_id=dataset_id, manifest_hash=manifest_hash,
                                         start=start, end=end, period_role=period_role)
