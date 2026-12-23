@@ -1,0 +1,58 @@
+{
+  "schema_version": "athena.independent_dataset_manifest.v1",
+  "dataset_id": "template-replace-before-use",
+  "data_track": "track_b",
+  "classification": "track_b_candidate",
+  "independence_type": "temporal_same_instrument",
+  "purpose": "TEMPLATE ONLY. Replace every placeholder before admitting any dataset.",
+  "source": {
+    "publisher": "REPLACE_WITH_PUBLISHER",
+    "source_urls": ["https://example.invalid/source"],
+    "retrieved_at_utc": "2000-01-01T00:00:00Z",
+    "request_or_archive_id": null,
+    "response_headers_sha256": null,
+    "publisher_authentication": "unverified",
+    "publisher_checksum_url": null,
+    "publisher_checksum": null,
+    "terms_url": "https://example.invalid/terms",
+    "terms_version_or_review_date": "REPLACE_WITH_TERMS_REVIEW_DATE"
+  },
+  "instrument": {
+    "venue": "REPLACE_WITH_VENUE",
+    "market_type": "REPLACE_WITH_MARKET_TYPE",
+    "symbol": "REPLACE_WITH_SYMBOL",
+    "contract_type": "REPLACE_WITH_CONTRACT_TYPE",
+    "base_asset": "BTC",
+    "quote_asset": "REPLACE_WITH_QUOTE_ASSET",
+    "settlement_asset": "REPLACE_WITH_SETTLEMENT_ASSET",
+    "quantity_unit": "REPLACE_WITH_QUANTITY_UNIT",
+    "spec_source_url": "https://example.invalid/instrument-spec",
+    "spec_snapshot_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "spec_effective_start_utc": null,
+    "spec_effective_end_exclusive_utc": null
+  },
+  "data": {
+    "kind": "REPLACE_WITH_DATA_KIND",
+    "interval": "REPLACE_WITH_INTERVAL_OR_EVENT",
+    "raw_timestamp_unit": "unknown",
+    "normalized_timestamp_unit": "iso8601_utc",
+    "timestamp_semantics": "REPLACE_WITH_SOURCE_TIMESTAMP_SEMANTICS",
+    "availability_rule": "REPLACE_WITH_POINT_IN_TIME_AVAILABILITY_RULE",
+    "availability_evidence": "unknown",
+    "schema_version": "REPLACE_WITH_SCHEMA_VERSION"
+  },
+  "capture": {"collector_commit": null, "collector_identity": "REPLACE_WITH_COLLECTOR_IDENTITY", "capture_method": "REPLACE_WITH_CAPTURE_METHOD", "request_parameter_digest": null},
+  "coverage": {
+    "start_inclusive_utc": "2000-01-01T00:00:00Z",
+    "end_exclusive_utc": "2000-01-01T00:15:00Z",
+    "first_observed_utc": "2000-01-01T00:00:00Z",
+    "last_observed_utc": "2000-01-01T00:00:00Z",
+    "row_count": 0,
+    "gaps": []
+  },
+  "integrity": {"files": [{"relative_path": "REPLACE_WITH_RELATIVE_RAW_PATH", "role": "raw", "bytes": 0, "sha256": "0000000000000000000000000000000000000000000000000000000000000000", "derived_from_sha256": null}]},
+  "transformations": [],
+  "quality": {"duplicate_rows": 0, "out_of_order_rows": 0, "invalid_rows": 0, "missing_intervals": 0, "continuity_status": "failed", "exclusions": []},
+  "custody": {"root_id": "REPLACE_WITH_CUSTODY_ROOT_ID", "immutable_raw": true, "immutable_normalized": true, "access_group": "REPLACE_WITH_ACCESS_GROUP", "audit_log_uri": "REPLACE_WITH_AUDIT_LOG_REFERENCE", "backup_manifest_sha256": null, "last_restore_check_utc": null},
+  "authorization": {"authorization_id": null, "approved_purpose": "REPLACE_WITH_APPROVED_PURPOSE", "approved_by": null, "approved_at_utc": null}
+}

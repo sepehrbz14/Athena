@@ -1,0 +1,99 @@
+{
+  "schema_version": "athena.independent_data_source_registry.v1",
+  "reviewed_at_utc": "2026-12-23T10:33:23Z",
+  "base_commit": "87a026d62a2e5a19704718efe24b8dc02d2004c2",
+  "market_data_downloaded": false,
+  "sources": [
+    {
+      "source_id": "binance_usdm_btcusdt_temporal_future",
+      "publisher": "Binance",
+      "venue": "binance",
+      "instrument": {"market_type": "usdm_perpetual", "symbol": "BTCUSDT", "contract_type": "perpetual", "quote_asset": "USDT", "settlement_asset": "USDT", "quantity_unit": "BTC"},
+      "data": {"kind": "trade_klines", "native_interval": "15m", "timestamp_unit": "unix_ms", "timestamp_semantics": "candle_open_utc; close_time_is_last_millisecond_of_candle", "completion_rule": "bar unavailable until completed; API/archive does not establish exact first publication time"},
+      "source_urls": ["https://data.binance.vision/data/futures/um/monthly/", "https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data", "https://github.com/binance/binance-public-data/"],
+      "publisher_integrity": {"mechanism": "sha256_checksum_sidecar", "sidecar_suffix": ".CHECKSUM", "status": "documented", "revision_policy": "archive_files_may_be_replaced; retain each retrieved version"},
+      "independence_type": "temporal_same_instrument",
+      "eligibility": {"decision": "conditional_go_source_only", "track": "track_b_after_track_a_reserved_window", "earliest_candidate_month": "2027-09", "minimum_coverage_months": 48, "current_experiment_status": "blocked_no_eligible_period"},
+      "limitations": ["no historical first-publication time guarantee", "source archives can be revised", "the September 2026-August 2027 period is reserved to Track A and is ineligible for Track B"],
+      "terms_url": "https://data.binance.vision/faq.pdf"
+    },
+    {
+      "source_id": "binance_usdm_btcusdt_track_a_reserved",
+      "publisher": "Binance",
+      "venue": "binance",
+      "instrument": {"market_type": "usdm_perpetual", "symbol": "BTCUSDT", "contract_type": "perpetual", "quote_asset": "USDT", "settlement_asset": "USDT", "quantity_unit": "BTC"},
+      "data": {"kind": "trade_klines", "native_interval": "15m", "timestamp_unit": "unix_ms", "timestamp_semantics": "candle_open_utc"},
+      "source_urls": ["https://data.binance.vision/data/futures/um/monthly/"],
+      "publisher_integrity": {"mechanism": "sha256_checksum_sidecar", "sidecar_suffix": ".CHECKSUM", "status": "reported_verified_in_accepted_maintenance_report"},
+      "independence_type": "auxiliary_context",
+      "eligibility": {"decision": "no_go_track_b", "track": "track_a_reserved", "coverage_start_utc": "2026-09-01T00:00:00Z", "coverage_end_exclusive_utc": "2027-09-01T00:00:00Z", "current_experiment_status": "frozen_protocol_only"},
+      "limitations": ["reserved data was not accessed in this review", "do not use for Track B"],
+      "terms_url": "https://data.binance.vision/faq.pdf"
+    },
+    {
+      "source_id": "bybit_linear_btcusdt_transfer",
+      "publisher": "Bybit",
+      "venue": "bybit",
+      "instrument": {"market_type": "linear_perpetual", "symbol": "BTCUSDT", "contract_type": "linear_perpetual", "quote_asset": "USDT", "settlement_asset": "verify_effective_dated_instrument_metadata", "quantity_unit": "BTC"},
+      "data": {"kind": "native_klines_or_public_trades", "native_interval": "15m_klines; public trade archive daily", "timestamp_unit": "unix_ms", "timestamp_semantics": "kline_start_time_or_trade_event_time; API response reverse_sorted; open candle close is last trade"},
+      "source_urls": ["https://public.bybit.com/trading/BTCUSDT/", "https://bybit-exchange.github.io/docs/v5/market/kline", "https://bybit-exchange.github.io/docs/v5/market/instrument"],
+      "publisher_integrity": {"mechanism": "none_established_for_reviewed_archive_api", "status": "not_established"},
+      "independence_type": "cross_venue_transfer",
+      "eligibility": {"decision": "conditional_go_transfer_only", "track": "track_b_cross_venue_candidate", "current_experiment_status": "not_acquired_or_scored"},
+      "limitations": ["not same-instrument temporal validation", "archive is trades and needs deterministic candle aggregation", "historical contract specification and PIT publication time need qualification", "API may be delayed during extreme volatility"],
+      "terms_url": "https://www.bybit.com/common-static/compliance/legal/BYBIT/df1923006718fbba8ba70d7d762b9866.pdf"
+    },
+    {
+      "source_id": "okx_btc_usdt_swap_transfer",
+      "publisher": "OKX",
+      "venue": "okx",
+      "instrument": {"market_type": "swap_perpetual", "symbol": "BTC-USDT-SWAP", "contract_type": "SWAP", "quote_asset": "USDT", "settlement_asset": "capture_from_effective_dated_instrument_metadata", "quantity_unit": "capture_from_instrument_metadata"},
+      "data": {"kind": "native_klines_or_archive_module", "native_interval": "15m_history_candles; historical archive module is 1m candles", "timestamp_unit": "unix_ms", "timestamp_semantics": "candle_open_utc; confirm=0 uncompleted and confirm=1 completed"},
+      "source_urls": ["https://app.okx.com/docs-v5/en/", "https://www.okx.com/en-us/historical-data"],
+      "publisher_integrity": {"mechanism": "no_publisher_checksum_established_in_reviewed_docs", "status": "not_established"},
+      "independence_type": "cross_venue_transfer",
+      "eligibility": {"decision": "conditional_go_transfer_only", "track": "track_b_cross_venue_candidate", "current_experiment_status": "not_acquired_or_scored"},
+      "limitations": ["not same-instrument temporal validation", "historical backfill in progress and coverage varies", "most historical download modules are T+2", "legacy trade file headers may vary", "own hashes do not authenticate publisher data"],
+      "terms_url": "https://www.okx.com/en-us/help/okx-api-agreement"
+    },
+    {
+      "source_id": "coinbase_btc_usd_spot_context",
+      "publisher": "Coinbase Exchange",
+      "venue": "coinbase_exchange",
+      "instrument": {"market_type": "spot", "symbol": "BTC-USD", "contract_type": "spot", "quote_asset": "USD", "settlement_asset": "USD", "quantity_unit": "BTC"},
+      "data": {"kind": "candles", "native_interval": "15m granularity=900", "timestamp_unit": "api_bucket_timestamp; exact transport type as returned", "timestamp_semantics": "bucket_start_time"},
+      "source_urls": ["https://docs.cdp.coinbase.com/api-reference/exchange-api/rest-api/products/get-product-candles", "https://docs.cdp.coinbase.com/exchange/introduction/welcome"],
+      "publisher_integrity": {"mechanism": "none_established_for_candle_endpoint", "status": "not_established"},
+      "independence_type": "auxiliary_context",
+      "eligibility": {"decision": "no_go_primary_conditional_context", "track": "track_b_cross_market_candidate", "current_experiment_status": "not_acquired_or_scored"},
+      "limitations": ["spot is not a BTCUSDT perpetual", "maximum 300 candles per request", "historical data may be incomplete", "no-tick intervals omitted", "terms apply"],
+      "terms_url": "https://www.coinbase.com/legal/market_data"
+    },
+    {
+      "source_id": "kraken_xbt_usd_spot_context",
+      "publisher": "Kraken",
+      "venue": "kraken",
+      "instrument": {"market_type": "spot", "symbol": "XBT/USD", "contract_type": "spot", "quote_asset": "USD", "settlement_asset": "USD", "quantity_unit": "XBT"},
+      "data": {"kind": "OHLCVT", "native_interval": "15m", "timestamp_unit": "unix_seconds", "timestamp_semantics": "row timestamp; bucket/timezone convention must be captured from archive manifest and verified"},
+      "source_urls": ["https://support.kraken.com/articles/360047124832-downloadable-historical-ohlcvt-open-high-low-close-volume-trades-data"],
+      "publisher_integrity": {"mechanism": "SHA256SUMS_for_full_parts_and_reassembled_zip; verify each quarter update separately", "status": "documented_for_full_download"},
+      "independence_type": "auxiliary_context",
+      "eligibility": {"decision": "conditional_go_context_only", "track": "track_b_cross_market_candidate", "current_experiment_status": "not_acquired_or_scored"},
+      "limitations": ["spot differs from perpetual", "no-trade intervals are absent and must not be imputed", "full data described through 2026-09-30", "quarterly update checksum handling must be checked", "certain non-personal commercial uses require prior permission"],
+      "terms_url": "https://www.kraken.com/legal"
+    },
+    {
+      "source_id": "binance_usdm_funding_reference",
+      "publisher": "Binance",
+      "venue": "binance",
+      "instrument": {"market_type": "usdm_perpetual", "symbol": "BTCUSDT", "contract_type": "perpetual", "quote_asset": "USDT", "settlement_asset": "USDT", "quantity_unit": "BTC"},
+      "data": {"kind": "funding_events", "endpoint_timestamp_field": "fundingTime", "archive_timestamp_field": "calc_time", "timestamp_unit": "unix_ms", "timestamp_semantics": "REST documented as funding time; archive mapping unverified"},
+      "source_urls": ["https://developers.binance.info/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data", "https://data.binance.vision/data/futures/um/monthly/fundingRate/BTCUSDT/"],
+      "publisher_integrity": {"mechanism": "archive .CHECKSUM", "status": "documented"},
+      "independence_type": "auxiliary_context",
+      "eligibility": {"decision": "no_go_until_timestamp_mapping_verified", "track": "auxiliary_only", "current_experiment_status": "excluded"},
+      "limitations": ["do not map calc_time to fundingTime by name or cadence alone", "event time does not establish feature publication time"],
+      "terms_url": "https://data.binance.vision/faq.pdf"
+    }
+  ]
+}

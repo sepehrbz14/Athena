@@ -1,0 +1,37 @@
+{
+  "schema_version": "athena.research_provenance.v1",
+  "reviewed_at_utc": "2026-12-23T10:42:05Z",
+  "base_commit": "87a026d62a2e5a19704718efe24b8dc02d2004c2",
+  "branch": "codex/btc-independent-data-source-custody",
+  "research_actions": {
+    "market_data_downloaded": false,
+    "track_a_reserved_data_accessed": false,
+    "predictive_models_trained_or_scored": false,
+    "previous_frozen_artifacts_modified": false
+  },
+  "reviewed_repository_inputs": [
+    {"path": "reports/btc_intelligence_independent_evidence_and_construct_gate.md", "sha256": "e0d10284834a8c130721f21c4c45f9145a39c80133c71bd142a0883c8edc092c"},
+    {"path": "reports/btc_intelligence_independent_evidence_gate_protocol.v1.json", "sha256": "3655204262bfbc6f9c6d15a30c11451ab7c16dc6426d89b4e9e4b34f212842ea"},
+    {"path": "reports/btc_intelligence_independent_evidence_gate_provenance.json", "sha256": "d5df917d5ea16f4e2dc7c59d10fa4408197725c8b8ee13f4c11a3d94008e5c67"},
+    {"path": "reports/btc_intelligence_data_acquisition_extension_report.md", "sha256": "4c434bdcdfb91ad5d704fcb0aa735fca8d9880fdc411e56e63dc7f468cea21f0"},
+    {"path": "reports/btc_independent_validation_data_maintenance_20261222.md", "sha256": "b0fa05224a8759e918dbc0b360d79af04039e2f15af7a95068803bfae350c314"},
+    {"path": "reports/athena_ai_data_schemas/athena2_market_data_manifest.v1.schema.json", "sha256": "0516c13f083d19e009dbf794373815a94bed0f08259c596520d44737bcb643e7"},
+    {"path": "tools/acquire_btc_market_data.py", "sha256": "fc4085e3224d66c0d8314da1797bee2aa9e6897c8bcc2626c63884c33a5854c7"},
+    {"path": "tools/validate_btc_dataset_extension.py", "sha256": "6b6423926c0b6812dc7baa72665562753fcea0c00bb419e0c4ddff8c74f91c02"}
+  ],
+  "deliverable_hashes": [
+    {"path": "reports/btc_independent_data_source_qualification_20261223.md", "sha256": "51a38c11d9279a3e2f20791b7b372bd927d6410e409618d1b48a54ad1613cf37"},
+    {"path": "reports/btc_independent_data_source_registry_20261223.json", "sha256": "e35930971754538138a0c0072a7ce067a0b93448cc8b83fb431f22865b5141c0"},
+    {"path": "schemas/athena_independent_data_source.v1.schema.json", "sha256": "e9a5e2990eeb31ac2ad889a6aec7e06d8416be56c12c20896c52378bd1906765"},
+    {"path": "schemas/athena_independent_dataset_manifest.v1.schema.json", "sha256": "a1fba325c068afd7c2c5b3b87054ae846e667d7f6b82d5dda20045aa340cfb04"},
+    {"path": "reports/btc_independent_dataset_manifest.template.json", "sha256": "6398ce3c243402254d2f3a0b09798732d5a692af1a921287865122afa4adc0ff"},
+    {"path": ".gitattributes", "sha256": "ade65536d2fef43abf1a4187eae378379f630693f86aec406144525acbffcb20"}
+  ],
+  "external_document_review": {
+    "source_urls_are_in": "reports/btc_independent_data_source_registry_20261223.json",
+    "response_bodies_preserved": false,
+    "data_responses_or_archives_downloaded": false,
+    "review_scope": "Official public documentation, schemas, archive listings, and terms pages only; no reserved market data"
+  },
+  "hash_inventory_note": "The companion .sha256 file covers all deliverables including this provenance file. The companion inventory file itself is excluded to avoid a recursive hash."
+}

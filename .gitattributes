@@ -20,3 +20,7 @@ reports/btc_multisignal_research_report.md text eol=lf
 reports/btc_multisignal_research_methodology.md text eol=lf
 reports/btc_intelligence_independent_evidence_and_construct_gate.md text eol=lf
 reports/btc_intelligence_independent_evidence_gate_* text eol=lf
+reports/btc_independent_*_20261223* text eol=lf
+reports/btc_independent_dataset_manifest.template.json text eol=lf
+schemas/athena_independent_data_source.v1.schema.json text eol=lf
+schemas/athena_independent_dataset_manifest.v1.schema.json text eol=lf
