@@ -1,0 +1,183 @@
+{
+  "development_dataset_sha256": "2d97200197da72fa7c255c1e081411f1f913355f078d0472503d8dc5f0f37397",
+  "files": {
+    "reports/btc_momentum_research_artifacts/calibration_bins.csv": {
+      "bytes": 137215,
+      "sha256": "84f71edea8412540ca1dbfc28274d362a15a5252ab5bdc6bae2d5742d18a27a7"
+    },
+    "reports/btc_momentum_research_artifacts/fold_configurations.json": {
+      "bytes": 43825,
+      "sha256": "5e4c245502d79a8939b2280a19f782f9969f398c697011646fbb08cb7dca6aa7"
+    },
+    "reports/btc_momentum_research_artifacts/forecasts.csv": {
+      "bytes": 14282498,
+      "sha256": "6ec3bbb9d3ef971fe6a1970b34bf0c3aca0a06bdfede2bcad16522556301ecb3"
+    },
+    "reports/btc_momentum_research_artifacts/manifest.json": {
+      "bytes": 1465,
+      "sha256": "faabc793c9f19de19f312e39227ed24ad18b026dadcaa9329c5f06c08c3f6a79"
+    },
+    "reports/btc_momentum_research_artifacts/metrics.csv": {
+      "bytes": 154690,
+      "sha256": "689f100960fef875b2b3fa4f9191d88df1f976dbfbd4f39e303ae95da5d34d1f"
+    },
+    "reports/btc_momentum_research_artifacts/paired_block_bootstrap.csv": {
+      "bytes": 6116,
+      "sha256": "14a9b910f0db1808871c6be0a87ec00809798983382bc6f0a9b0ba21e1a28019"
+    },
+    "reports/btc_momentum_research_artifacts/research_report.md": {
+      "bytes": 46286,
+      "sha256": "eafdf63ab14cf6c66b2d3e1bdb924cf27f81a6d0c87e5568370a0ef3fc88427e"
+    },
+    "reports/btc_momentum_research_artifacts/sha256.json": {
+      "bytes": 646,
+      "sha256": "c638bd7774e045f14b8d310f3952a6e80fcbb44782c586c7dc759d720ce3dbf6"
+    },
+    "reports/btc_momentum_research_methodology.md": {
+      "bytes": 12867,
+      "sha256": "7a1afc784789273eefb5dc509d69392ce296284bdf8928cfadd6241d682c76c3"
+    },
+    "reports/btc_momentum_research_report.md": {
+      "bytes": 46286,
+      "sha256": "eafdf63ab14cf6c66b2d3e1bdb924cf27f81a6d0c87e5568370a0ef3fc88427e"
+    },
+    "reports/btc_multisignal_research_artifacts/calibration_observations.csv": {
+      "bytes": 3916496,
+      "sha256": "bb2b24b351c2be76e8583874ccae803b57052ab0a59315d4186fea45e989e316"
+    },
+    "reports/btc_multisignal_research_artifacts/checksums.json": {
+      "bytes": 1056,
+      "sha256": "421b46a6e2ca11161b7c1d8ae93534a84796ec71cf5183f514342e6217e28a22"
+    },
+    "reports/btc_multisignal_research_artifacts/fold_configurations.csv": {
+      "bytes": 240559,
+      "sha256": "34f7e107f701051d4eb28db4a4014c9088720e4c5b7a27e91aed96aa5309c2c0"
+    },
+    "reports/btc_multisignal_research_artifacts/forecasts.csv": {
+      "bytes": 12350316,
+      "sha256": "0f20326feea63ce29c6597c2fef21c407c71f1b4e772013049e5d94ee5df5a83"
+    },
+    "reports/btc_multisignal_research_artifacts/manifest.json": {
+      "bytes": 1256,
+      "sha256": "9f5cd5fd6fb0107d54f0a0654fab1f10ef7313bfe3aea5e4c55b9676f992a188"
+    },
+    "reports/btc_multisignal_research_artifacts/metrics.csv": {
+      "bytes": 192353,
+      "sha256": "8a1520a938b5cadbe7f6039e863404c88cd98c885ae901da91dfe20715fae513"
+    },
+    "reports/btc_multisignal_research_artifacts/paired_block_bootstrap.csv": {
+      "bytes": 9203,
+      "sha256": "d7ff70cde6a14d1874854ed73abd3ba85bc69d270611e78464d1a50648b86002"
+    },
+    "reports/btc_multisignal_research_artifacts/research_report.md": {
+      "bytes": 9052,
+      "sha256": "0aaba7d5b63577e26f84e5588b6988ef146e5ef491678bfc2f9bec2b96080bf4"
+    },
+    "reports/btc_multisignal_research_methodology.md": {
+      "bytes": 7827,
+      "sha256": "045808c0f6d164d1a60f7ec2dd11bf010f09a31dd2c0cc601290430d9ba6fa11"
+    },
+    "reports/btc_multisignal_research_report.md": {
+      "bytes": 9052,
+      "sha256": "0aaba7d5b63577e26f84e5588b6988ef146e5ef491678bfc2f9bec2b96080bf4"
+    },
+    "reports/btc_regime_research_20261213/regime_candidates_daily.csv": {
+      "bytes": 477123,
+      "sha256": "e34daea6d3e2ff7631dc3986aff3c819a290c2d4c900850fe580d831e461e33a"
+    },
+    "reports/btc_regime_research_20261213/regime_diagnostics.json": {
+      "bytes": 4617,
+      "sha256": "74e3fb88ad98793f3665fb2293acb4ff667aa9f077e7502b0599d4a318ecd4ae"
+    },
+    "reports/btc_regime_research_report.md": {
+      "bytes": 5591,
+      "sha256": "4c315a998c8d52a6fe7fc128e8c5d97e9324c995305d4afb194c5e8b2aa8aca9"
+    },
+    "reports/btc_trend_intelligence_research_delivery.md": {
+      "bytes": 8727,
+      "sha256": "3bd391f66cfe8d4829c50583926223a48125c98ce5103f5bac33d557a417304c"
+    },
+    "reports/btc_trend_research_20261222/condition_metrics.csv": {
+      "bytes": 17596,
+      "sha256": "19b2c4153c168c57a792028fa9e5201afa582b037a6562a0b707e25cb6e9131f"
+    },
+    "reports/btc_trend_research_20261222/descriptive_diagnostics.csv": {
+      "bytes": 2815,
+      "sha256": "041f895f8cdbe71bc7195b5bbdef076a9302d472676d10580b1fa0e1225bdb24"
+    },
+    "reports/btc_trend_research_20261222/descriptive_states.csv": {
+      "bytes": 1025161,
+      "sha256": "feff6e7065d50b5b0dda27421f78d89916acf893b6d527ed0766ea879133b5c4"
+    },
+    "reports/btc_trend_research_20261222/deterioration_metrics.csv": {
+      "bytes": 178,
+      "sha256": "426076b0c3700eac6836d487d0bab731dac9aad1454b0cf8e5ae2bdfe19f8fd4"
+    },
+    "reports/btc_trend_research_20261222/manifest.json": {
+      "bytes": 3874,
+      "sha256": "1c14440f07150aa5acec19a0d292486f7f46e426b01a99ec7f540becedf1e158"
+    },
+    "reports/btc_trend_research_20261222/prediction_metrics.csv": {
+      "bytes": 3665,
+      "sha256": "32cc16fdb10b2fccdbd7f448441ebe10c3761edfac9df3f9a93853f3386ae220"
+    },
+    "reports/btc_trend_research_20261222/predictions.csv": {
+      "bytes": 1016995,
+      "sha256": "7a787d052ec1e1b1d2be3ddb5675a99e568b627ef57e2aa9e2a0e68cace3be86"
+    },
+    "reports/btc_trend_research_20261222/research_report.md": {
+      "bytes": 6844,
+      "sha256": "4d731f2f96264be3ed5cc5934ebdba172e937821889a81f54562d1b41e303a20"
+    },
+    "reports/btc_trend_research_20261222/threshold_sensitivity.csv": {
+      "bytes": 413,
+      "sha256": "0a53a67264cd2ef9b6b5cfb75daccc89ae87a89041ceac8410ed46512a4b43e3"
+    },
+    "reports/btc_trend_research_20261222/uncertainty.csv": {
+      "bytes": 2154,
+      "sha256": "3270aedb774f69604d0972fa47f6937b89e84aa64d25fed25b51256914a35ed4"
+    },
+    "reports/btc_trend_research_20261222/yearly_metrics.csv": {
+      "bytes": 9275,
+      "sha256": "c58256bdd556cf686ab0eabc44998566e1da5c59c4554e6cc97965547503a9d8"
+    },
+    "reports/btc_trend_research_methodology.md": {
+      "bytes": 10301,
+      "sha256": "b90ccf338a5e42f6bcff34f4b5ecf1f198d1a942fded0cbc87de8ca18a122367"
+    },
+    "reports/btc_volatility_independent_validation_20261214/candidate_configurations.json": {
+      "bytes": 2020,
+      "sha256": "8b893e6dc1dc844d39ed9bf73837ed7251814b1e0154d88913d335b77ef51943"
+    },
+    "reports/btc_volatility_independent_validation_20261214/data_gate.json": {
+      "bytes": 1867,
+      "sha256": "5027bd13da32f1f954f309909abbb1019973c3e4d7b2f9395a51bce66b6ac5aa"
+    },
+    "reports/btc_volatility_independent_validation_20261214/manifest.json": {
+      "bytes": 714,
+      "sha256": "591389f38a4293a93c17bc645702319cfb950dcc1f6fe5a35fd1634ff8b57265"
+    },
+    "reports/btc_volatility_independent_validation_report.md": {
+      "bytes": 4216,
+      "sha256": "fce08003e651e70c99a11bd92da5ab33d4359a1db35985b3c437672565e6bf6a"
+    },
+    "reports/btc_volatility_research_20261214/forecasts.csv": {
+      "bytes": 664208,
+      "sha256": "314cae211b3b9037063aed198b514ac8ff47d8905e2c6b0752dac0900ad166ac"
+    },
+    "reports/btc_volatility_research_20261214/manifest.json": {
+      "bytes": 87164,
+      "sha256": "37c927d7a20cbec0f52ebf8011dbe89c585d4a77fb709631e5ea39b98926791d"
+    },
+    "reports/btc_volatility_research_20261214/research_report.md": {
+      "bytes": 8553,
+      "sha256": "bd309b829860848313178e61cb2965649acb7b9a864ace9f1591a10376e81022"
+    },
+    "reports/btc_volatility_research_report.md": {
+      "bytes": 8553,
+      "sha256": "bd309b829860848313178e61cb2965649acb7b9a864ace9f1591a10376e81022"
+    }
+  },
+  "reserved_extension_accessed": false,
+  "synthesis_commit_base": "fd5161dc10c09bad2464ec3f9719cf8a87129193"
+}
