@@ -1,0 +1,25 @@
+[Unit]
+Description=Athena custody domain service (%i)
+After=local-fs.target network-online.target
+ConditionPathExists=/etc/athena-custody/%i.env
+
+[Service]
+Type=exec
+User=athena-%i
+Group=athena-%i
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadOnlyPaths=/etc/athena-custody
+# A separately reviewed IPC service wrapper must be installed before enabling.
+ExecStart=/usr/local/libexec/athena-custody-%i
+Restart=no
+
+[Install]
+WantedBy=multi-user.target
