@@ -261,8 +261,8 @@ def main() -> int:
             shutil.copy2(DEPLOY / "tests" / "client_probe.py", client_script)
             os.chown(client_script, 0, 0)
             os.chmod(client_script, 0o644)
-            py = sys.executable
-            client_env = {"PYTHONPATH": str(REPO)}
+            py = "/opt/athena-custody/venv/bin/python"
+            client_env: dict[str, str] = {}
             def client(user: str, action: str, grant: Path, *args: str) -> subprocess.CompletedProcess[str]:
                 return as_user(user, py, str(client_script), str(socket_path), action, str(grant), *args,
                                env=client_env)
@@ -371,8 +371,7 @@ def main() -> int:
             concurrent_path.write_text(json.dumps(concurrent_grant), encoding="utf-8")
             os.chown(concurrent_path, 0, 0)
             os.chmod(concurrent_path, 0o644)
-            procs = [subprocess.Popen(["runuser", "-u", RESEARCH, "--", "env",
-                                       "PYTHONPATH=" + str(REPO), py, str(client_script),
+            procs = [subprocess.Popen(["runuser", "-u", RESEARCH, "--", py, str(client_script),
                                        str(socket_path), "read", str(concurrent_path), dataset_id,
                                        "normalized/candles_15m.csv"],
                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
