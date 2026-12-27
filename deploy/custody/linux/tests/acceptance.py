@@ -73,6 +73,19 @@ def prepare_release(destination: Path) -> None:
             os.chmod(item, item.stat().st_mode & ~0o022)
 
 
+def inventory(root: Path) -> dict[str, str]:
+    return {
+        item.relative_to(root).as_posix(): hashlib.sha256(item.read_bytes()).hexdigest()
+        for item in root.rglob("*") if item.is_file() and not item.is_symlink()
+    }
+
+
+def set_tree_access(root: Path, uid: int, gid: int, directory_mode: int, file_mode: int) -> None:
+    for item in (root, *root.rglob("*")):
+        os.chown(item, uid, gid)
+        os.chmod(item, directory_mode if item.is_dir() else file_mode)
+
+
 def expected_fail(args: list[str], label: str, *, cwd: Path | None = None,
                   env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(args, cwd=cwd, text=True, capture_output=True, env=env)
@@ -234,6 +247,15 @@ def main() -> int:
                 "ATHENA_CUSTODY_CONFIG": str(config_path),
                 "ATHENA_CUSTODY_CONFIG_SHA256": hashlib.sha256(config_bytes).hexdigest(),
             }
+            missing_config = subprocess.run(
+                ["runuser", "-u", BROKER, "--", "env",
+                 "ATHENA_CUSTODY_CONFIG=" + str(base / "missing-config.json"),
+                 "ATHENA_CUSTODY_CONFIG_SHA256=" + broker_env["ATHENA_CUSTODY_CONFIG_SHA256"],
+                 str(service_exe), "check-config"],
+                text=True, capture_output=True,
+            )
+            if missing_config.returncode == 0:
+                raise RuntimeError("missing broker configuration did not fail closed")
             checked(["systemd-analyze", "verify", "/etc/systemd/system/athena-custody-track-b.service"])
 
             grant_admit = fixture._grant(manifest, manifest_bytes)
@@ -284,6 +306,10 @@ def main() -> int:
                 probe_status = "" if ready_probe is None else ready_probe.stderr.strip()
                 raise RuntimeError("broker socket is not accepting an authorized Track B research peer: "
                                    + service_status + " client_stderr=" + probe_status)
+            unauthorized_write = client(RESEARCH, "admit", grant_path, package_id)
+            if unauthorized_write.returncode == 0 or "PEER_OPERATION_DENIED" not in unauthorized_write.stderr:
+                raise RuntimeError("Track B research identity was not denied admission IPC")
+
             symlink_name = "symlink-package"
             (quarantine / symlink_name).symlink_to(package, target_is_directory=True)
             result = client(CUSTODIAN, "admit", grant_path, symlink_name)
@@ -303,6 +329,37 @@ def main() -> int:
             if result.returncode != 0:
                 raise RuntimeError("authorized custodian admission failed: " + result.stderr)
             checked(["bash", str(DEPLOY / "verify-identities.sh"), str(provision_file)])
+
+            backup_root = Path(provision_cfg["backup_root"])
+            backup_copy = backup_root / "synthetic-package-copy"
+            shutil.copytree(Path(provision_cfg["track_b_root"]) / dataset_id /
+                            hashlib.sha256(manifest_bytes).hexdigest(), backup_copy)
+            source_object = Path(provision_cfg["track_b_root"]) / dataset_id / hashlib.sha256(manifest_bytes).hexdigest()
+            source_inventory = inventory(source_object)
+            if inventory(backup_copy) != source_inventory:
+                raise RuntimeError("synthetic backup inventory differs from admitted package")
+            set_tree_access(backup_copy, pwd.getpwnam(ADMIN).pw_uid, grp.getgrnam(ADMIN).gr_gid,
+                            0o700, 0o600)
+            if subprocess.run(["runuser", "-u", ADMIN, "--", "cat", str(backup_copy / "manifest.json")],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+                raise RuntimeError("backup administrator could not read its synthetic backup")
+            for user in (BROKER, RESEARCH, CUSTODIAN, GENERAL, TRACK_A_NAME):
+                if subprocess.run(["runuser", "-u", user, "--", "cat", str(backup_copy / "manifest.json")],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+                    raise RuntimeError(user + " directly read the protected backup copy")
+            restore_root = Path(provision_cfg["track_b_root"]) / (".restore-test-" + uuid.uuid4().hex)
+            shutil.copytree(backup_copy, restore_root)
+            set_tree_access(restore_root, pwd.getpwnam(BROKER).pw_uid,
+                            grp.getgrnam("athena-track-b-broker").gr_gid, 0o500, 0o400)
+            if inventory(restore_root) != source_inventory:
+                raise RuntimeError("restored synthetic package inventory differs from admitted package")
+            if subprocess.run(["runuser", "-u", BROKER, "--", "cat", str(restore_root / "manifest.json")],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
+                raise RuntimeError("broker could not read integrity-verified synthetic restore")
+            if subprocess.run(["runuser", "-u", RESEARCH, "--", "cat", str(restore_root / "manifest.json")],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+                raise RuntimeError("Track B research directly read restored protected storage")
+            shutil.rmtree(restore_root)
 
             result = client(RESEARCH, "connect", grant_path)
             if result.returncode != 0:
@@ -400,7 +457,7 @@ def main() -> int:
                                      cwd=REPO, env={**os.environ, **client_env}, text=True, capture_output=True)
             if missing.returncode == 0 or "BROKER_UNAVAILABLE" not in missing.stderr:
                 raise RuntimeError("unavailable broker did not fail closed without fallback")
-            print("disposable Linux custody acceptance passed: real UIDs, storage ACLs, peer-credential IPC, signed admission/read, symlink rejection, audit fail-closed, and one-use concurrency")
+            print("disposable Linux custody acceptance passed: real UIDs, directory/file permissions, backup/restore integrity, peer-credential IPC, authorized admission/read, unauthorized-write denial, symlink rejection, missing-config/trust/audit fail-closed, and one-use concurrency")
         finally:
             fixture.tearDown()
     finally:
