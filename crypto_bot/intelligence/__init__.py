@@ -5,6 +5,9 @@ from .momentum import MomentumConfig, MomentumEstimator, MomentumMeasurement, Mo
 from .multi_signal import MultiSignalSnapshot, extract_multisignal
 from .trend import TrendConfig, TrendDetector, TrendFeatures, TrendSnapshot, TrendState
 from .volatility import VolatilityEstimator, VolatilityForecast
+from .contracts import (AssessmentState, EvidenceQualification, IntelligenceAssessment, IntelligenceSnapshot)
+from .orchestration import (ComponentRegistration, ExistingEstimatorAdapter, InferenceContext, IntelligenceOrchestrator, ShadowProposal, ShadowRuntime)
+from .capability_registry import CapabilityRecord, CapabilityRegistry, DEFAULT_CAPABILITIES
 
 __all__ = [
     "RegimeDetector", "RegimeOutput", "RegimeState",
@@ -12,4 +15,7 @@ __all__ = [
     "MultiSignalSnapshot", "extract_multisignal",
     "TrendConfig", "TrendDetector", "TrendFeatures", "TrendSnapshot", "TrendState",
     "VolatilityEstimator", "VolatilityForecast",
+    "AssessmentState", "EvidenceQualification", "IntelligenceAssessment", "IntelligenceSnapshot",
+    "ComponentRegistration", "ExistingEstimatorAdapter", "InferenceContext", "IntelligenceOrchestrator", "ShadowProposal", "ShadowRuntime",
+    "CapabilityRecord", "CapabilityRegistry", "DEFAULT_CAPABILITIES",
 ]

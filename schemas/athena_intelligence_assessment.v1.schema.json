@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athena.local/schemas/athena_intelligence_assessment.v1.schema.json",
+  "title": "Athena IntelligenceAssessment v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "component_id", "component_version", "model_sha256", "configuration_sha256", "dataset_id", "manifest_sha256", "instrument_id", "venue", "assessment_timestamp", "latest_source_observation_timestamp", "latest_input_availability_timestamp", "state", "output", "uncertainty", "calibration_status", "evidence_qualification", "limitations", "rejection_reason"],
+  "properties": {
+    "schema_version": {"const": "athena.intelligence_assessment.v1"},
+    "component_id": {"type": "string", "minLength": 1}, "component_version": {"type": "string", "minLength": 1},
+    "model_sha256": {"$ref": "#/$defs/sha256"}, "configuration_sha256": {"$ref": "#/$defs/sha256"}, "manifest_sha256": {"$ref": "#/$defs/sha256"},
+    "dataset_id": {"type": "string", "minLength": 1}, "instrument_id": {"type": "string", "minLength": 1}, "venue": {"type": "string", "minLength": 1},
+    "assessment_timestamp": {"type": "string", "format": "date-time"}, "latest_source_observation_timestamp": {"type": "string", "format": "date-time"}, "latest_input_availability_timestamp": {"type": "string", "format": "date-time"},
+    "forecast_horizon_seconds": {"type": ["integer", "null"], "minimum": 1},
+    "state": {"enum": ["valid", "rejected", "unavailable"]}, "output": {}, "uncertainty": {},
+    "calibration_status": {"type": "string", "minLength": 1}, "evidence_qualification": {"enum": ["research_only", "shadow_only", "independently_validated", "decision_eligible"]},
+    "limitations": {"type": "array", "items": {"type": "string"}}, "rejection_reason": {"type": ["string", "null"]}
+  },
+  "$defs": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+}
