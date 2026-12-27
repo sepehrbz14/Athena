@@ -58,6 +58,9 @@ def prepare_release(destination: Path) -> None:
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     shutil.copytree(REPO / "schemas", destination / "schemas",
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    systemd_release = destination / "deploy" / "custody" / "linux" / "systemd"
+    systemd_release.mkdir(parents=True)
+    shutil.copytree(REPO / "deploy" / "custody" / "linux" / "systemd", systemd_release, dirs_exist_ok=True)
     for item in (destination, *destination.rglob("*")):
         if item.is_dir():
             os.chown(item, 0, 0)
@@ -262,6 +265,15 @@ def main() -> int:
             if result.returncode == 0 or "QUARANTINE_PACKAGE_PATH_INVALID" not in result.stderr:
                 raise RuntimeError("symlinked quarantine package was not rejected")
             (quarantine / symlink_name).unlink()
+            invalid_grant = json.loads(grant_path.read_text(encoding="utf-8"))
+            invalid_grant["payload"]["purpose"] = "tampered synthetic purpose"
+            invalid_grant_path = base / "invalid-admit.json"
+            invalid_grant_path.write_text(json.dumps(invalid_grant), encoding="utf-8")
+            os.chown(invalid_grant_path, 0, 0)
+            os.chmod(invalid_grant_path, 0o644)
+            rejected_grant = client(CUSTODIAN, "admit", invalid_grant_path, package_id)
+            if rejected_grant.returncode == 0 or "AUTHORIZATION_SIGNATURE_INVALID" not in rejected_grant.stderr:
+                raise RuntimeError("invalid signed authorization was not rejected by IPC")
             result = client(CUSTODIAN, "admit", grant_path, package_id)
             if result.returncode != 0:
                 raise RuntimeError("authorized custodian admission failed: " + result.stderr)

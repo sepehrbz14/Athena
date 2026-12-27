@@ -1,7 +1,6 @@
 [Unit]
 Description=Athena Track B authenticated custody broker
 After=local-fs.target
-RequiresMountsFor=/srv/athena/track-b /srv/athena/track-b-quarantine /var/lib/athena-custody
 ConditionPathExists=/etc/athena-custody/track-b-broker.env
 ConditionPathExists=/etc/athena-custody/track-b-broker.json
 

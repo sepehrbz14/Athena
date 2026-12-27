@@ -100,15 +100,26 @@ The audit found no existing workflow configured with Track A or Track B custody 
 
 ### Infrastructure result
 
-**OS-level isolation was not provisioned or verified.** The current execution identity is `bzbz\\admin` inside a low-integrity AppContainer; the Administrators group is present with deny-only attributes. `icacls` showed inherited `Authenticated Users:(M)` on the checkout, but an actual directory-create probe was denied by the managed sandbox. The separate Track A/Track B roots are not provisioned in this execution environment, and separate service identities, ACLs, externally protected trust/policy files, WORM audit storage, and independent backups are unavailable here. No attempt was made to create users, change ACLs, or claim a simulated boundary. Direct-read denial, cross-identity backup restoration, and tamper-resistant external audit tests are consequently **not verified**.
+**Production OS-level isolation is not provisioned or independently verified.** This managed Windows AppContainer cannot provision the dedicated Linux VM. A separate Ubuntu CI job now provisions temporary Linux identities and roots and exercises actual filesystem permissions and broker IPC using synthetic data. That is disposable-host package evidence, not production VM evidence.
 
-Before deployment, an infrastructure administrator must provision separate roots and service identities; deny Track B and general research identities all direct access to Track A; grant only the Track A launcher read access and Track B custodian/research their distinct permissions; externally pin policy/trust hashes; send audit records to append-only/WORM storage; and create separately protected backups with restore tests. The exact frozen Track A launcher must then supply its unchanged readiness gate to `open_track_a_frozen_dataset`. Until then, the status is: **application integration adapter available; OS-level isolation unverified; deployment prerequisites outstanding**.
+The remaining external prerequisites are an administrator-provisioned dedicated VM, independently pinned trust and policy material, an external append-only audit destination, separately administered backups and an independently witnessed restore. The exact frozen Track A launcher must supply verifiable evidence from the unchanged readiness gate before Track A access can be enabled. The Track A service is absent and Track A production access remains disabled.
 
 The accepted source branch was verified at `ebb1b3de0f928fbf321cc7f2aae34cdd7d0a21c0` before this work. Changes are limited to the custody broker, custody schemas/template, synthetic tests, this report, and LF handling in `.gitattributes`. No reserved files or research datasets were read or modified. Recompute final deliverable hashes with the standard Git object inventory or SHA-256 tooling after the delivery commit; the CI checks run only synthetic fixtures.
 
 
 ## Linux deployment package status
 
-A reference package is present at `deploy/custody/linux/`: privileged idempotent provisioning, actual-identity ACL verification, env template, systemd sandbox template, backup/restore procedure, rollback notice, and operator guide. Reference target is Ubuntu Server 24.04 LTS. The provisioning scripts require root, separate backup filesystem, POSIX ACL tools, and an administrator-run dedicated VM. They refuse nonempty unmarked roots and never copy or overwrite a package.
+A reference package is present at `deploy/custody/linux/`: privileged idempotent provisioning, root-owned JSON configuration, distinct Track A/custodian/broker/research/admin identities, actual-identity permission probes, a Track B Unix-domain broker service using kernel peer credentials, systemd unit and installer, synthetic integration harness, backup/restore procedure, rollback, and operator guide. Reference target is Ubuntu Server 24.04 LTS.
 
-This package has not been executed on Linux. No service wrapper implementing the broker IPC boundary is included or installed; the systemd unit is a template and is intentionally not enabled. The OS verification script is a host-run harness, not evidence that ACLs exist on the current system. No external append-only audit endpoint or protected backup has been provisioned. Therefore deployment-package content exists, while host provisioning, independent OS denial, broker service integration, external audit, and backup/restore evidence remain outstanding. Do not treat the synthetic Python suite or hosted CI as evidence for those host properties.
+The Track B service wrapper is included and integrated with the existing broker. Its package execution is tested by the hosted disposable Ubuntu CI job; the results are reported below. This does not constitute a production deployment. No external append-only audit endpoint or separately administered backup is provisioned.
+
+
+## Deployment package completion status
+
+- **Package implemented:** yes. The Track B authenticated Unix-domain wrapper, JSON config schema, root-pinned config/trust/policy loading, service installer/unit, identity provisioning, and synthetic acceptance harness are included.
+- **Package exercised in disposable Linux CI:** run 165 first exercised it and failed at ShellCheck due to `CDPATH= cd` warnings. Those findings were corrected; the current rerun is the acceptance evidence.
+- **Production Linux host provisioned:** no.
+- **Independent OS-level isolation verified:** no production host exists for independent acceptance. CI probes actual UIDs and OS permissions on an ephemeral runner only.
+- **External audit and backup protections verified:** no. CI checks the broker's local audit tamper/failure behavior and backup-root access controls. It does not provision WORM/append-only infrastructure or independently administered backups.
+
+Track A remains unavailable in production. No Track A service is configured, and the synthetic integration uses generated fixtures only. The local hash chain is not WORM. Production VM provisioning, an external audit backend, independently protected backups, a witnessed restore, and a genuine readiness-bound Track A launcher remain prerequisites.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-script_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"
-repo_root="$(CDPATH= cd -- "$script_dir/../../../.." && pwd -P)"
+script_dir="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)"
+repo_root="$(CDPATH='' cd -- "$script_dir/../../../.." && pwd -P)"
 for script in "$script_dir/../provision.sh" "$script_dir/../install-services.sh" "$script_dir/../verify-identities.sh" "$script_dir/../rollback.sh" "$script_dir/run-acceptance.sh"; do
   bash -n "$script"
 done

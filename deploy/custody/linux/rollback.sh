@@ -4,7 +4,9 @@ if [[ ${EUID} -ne 0 ]]; then
   echo "rollback inspection or execution requires root" >&2
   exit 2
 fi
-if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--dry-run" ) ]]; then
+if [[ $# -eq 1 ]]; then
+  [[ "$1" == "--dry-run" ]] || { echo "usage: rollback.sh [--dry-run]" >&2; exit 2; }
+elif [[ $# -ne 0 ]]; then
   echo "usage: rollback.sh [--dry-run]" >&2
   exit 2
 fi
