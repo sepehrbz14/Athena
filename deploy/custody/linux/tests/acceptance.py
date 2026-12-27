@@ -263,11 +263,20 @@ def main() -> int:
             def client(user: str, action: str, grant: Path, *args: str) -> subprocess.CompletedProcess[str]:
                 return as_user(user, py, str(client_script), str(socket_path), action, str(grant), *args,
                                env=client_env)
+            service_ready = False
+            for _ in range(100):
+                ready_probe = client(RESEARCH, "connect", grant_path)
+                if ready_probe.returncode == 0:
+                    service_ready = True
+                    break
+                time.sleep(0.05)
+            if not service_ready:
+                raise RuntimeError("broker socket is not accepting an authorized Track B research peer")
             symlink_name = "symlink-package"
             (quarantine / symlink_name).symlink_to(package, target_is_directory=True)
             result = client(CUSTODIAN, "admit", grant_path, symlink_name)
             if result.returncode == 0 or "QUARANTINE_PACKAGE_PATH_INVALID" not in result.stderr:
-                raise RuntimeError("symlinked quarantine package was not rejected")
+                raise RuntimeError("symlinked quarantine package was not rejected: " + result.stderr.strip() + " " + result.stdout.strip())
             (quarantine / symlink_name).unlink()
             invalid_grant = json.loads(grant_path.read_text(encoding="utf-8"))
             invalid_grant["payload"]["purpose"] = "tampered synthetic purpose"
