@@ -264,14 +264,23 @@ def main() -> int:
                 return as_user(user, py, str(client_script), str(socket_path), action, str(grant), *args,
                                env=client_env)
             service_ready = False
+            ready_probe = None
             for _ in range(100):
                 ready_probe = client(RESEARCH, "connect", grant_path)
                 if ready_probe.returncode == 0:
                     service_ready = True
                     break
+                if service.poll() is not None:
+                    break
                 time.sleep(0.05)
             if not service_ready:
-                raise RuntimeError("broker socket is not accepting an authorized Track B research peer")
+                service_status = f"process_exit={service.poll()}"
+                if service.poll() is not None:
+                    _service_out, _service_err = service.communicate(timeout=5)
+                    service_status += " service_stderr=" + _service_err.strip()
+                probe_status = "" if ready_probe is None else ready_probe.stderr.strip()
+                raise RuntimeError("broker socket is not accepting an authorized Track B research peer: "
+                                   + service_status + " client_stderr=" + probe_status)
             symlink_name = "symlink-package"
             (quarantine / symlink_name).symlink_to(package, target_is_directory=True)
             result = client(CUSTODIAN, "admit", grant_path, symlink_name)
