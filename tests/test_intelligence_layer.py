@@ -6,6 +6,7 @@ import unittest
 import json
 from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
+from referencing import Registry, Resource
 
 from crypto_bot.intelligence import (
     AssessmentState, CapabilityRecord, CapabilityRegistry, ComponentRegistration,
@@ -23,14 +24,15 @@ HASH = "a" * 64
 
 
 class Stub:
-    def __init__(self, *, fail=False, mismatched=False):
+    def __init__(self, *, fail=False, mismatched=False, component_id="btc.volatility", version="research-baseline", model_sha256=None):
         self.fail, self.mismatched = fail, mismatched
+        self.component_id, self.version, self.model_sha256 = component_id, version, model_sha256
 
     def assess(self, c):
         if self.fail:
             raise RuntimeError("synthetic failure")
         return IntelligenceAssessment(
-            "btc.volatility" if not self.mismatched else "btc.other", "v1", HASH, HASH,
+            self.component_id if not self.mismatched else "btc.other", self.version, self.model_sha256, HASH,
             c.dataset_id, c.manifest_sha256, c.instrument_id, c.venue, c.as_of,
             c.latest_source_observation_timestamp, c.latest_input_availability_timestamp,
             AssessmentState.VALID, output={"estimate": 0.2}, uncertainty={"kind": "un-calibrated score"},
@@ -48,9 +50,19 @@ def context(**changes):
 
 
 def registered(component=None, **changes):
-    fields = dict(component_id="btc.volatility", component_version="v1", model_sha256=HASH,
+    component_id = changes.get("component_id", "btc.volatility")
+    canonical = CapabilityRegistry().get(component_id)
+    version = changes.get("component_version", canonical.version)
+    model_sha = changes.get("model_sha256", canonical.artifact_sha256)
+    implementation = component if component is not None else Stub(
+        component_id=component_id, version=version, model_sha256=model_sha)
+    if isinstance(implementation, Stub):
+        implementation.component_id = component_id
+        implementation.version = version
+        implementation.model_sha256 = model_sha
+    fields = dict(component_id=component_id, component_version=version, model_sha256=model_sha,
                   configuration_sha256=HASH, qualification=EvidenceQualification.RESEARCH_ONLY,
-                  component=component or Stub(), max_input_age_seconds=3600)
+                  component=implementation, max_input_age_seconds=3600)
     fields.update(changes)
     return ComponentRegistration(**fields)
 
@@ -94,9 +106,19 @@ class IntelligenceLayerTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1] / "schemas"
         assessment_schema = json.loads((root / "athena_intelligence_assessment.v1.schema.json").read_text())
         snapshot_schema = json.loads((root / "athena_intelligence_snapshot.v1.schema.json").read_text())
-        snapshot_schema["properties"]["assessments"]["items"] = assessment_schema
+        registry = Registry().with_resource(assessment_schema["$id"], Resource.from_contents(assessment_schema))
         Draft202012Validator(assessment_schema, format_checker=FormatChecker()).validate(snap.assessments[0].to_dict())
-        Draft202012Validator(snapshot_schema, format_checker=FormatChecker()).validate(snap.to_dict())
+        Draft202012Validator(snapshot_schema, registry=registry, format_checker=FormatChecker()).validate(snap.to_dict())
+        invalid = snap.assessments[0].to_dict()
+        invalid["assessment_timestamp"] = "2026-12-27T12:00:00+01:00"
+        with self.assertRaises(Exception):
+            Draft202012Validator(assessment_schema, format_checker=FormatChecker()).validate(invalid)
+        invalid = snap.assessments[0].to_dict(); invalid["model_sha256"] = "bad"
+        with self.assertRaises(Exception): Draft202012Validator(assessment_schema).validate(invalid)
+        invalid = snap.assessments[0].to_dict(); invalid["state"] = "promoted"
+        with self.assertRaises(Exception): Draft202012Validator(assessment_schema).validate(invalid)
+        invalid = snap.to_dict(); invalid.pop("venue")
+        with self.assertRaises(Exception): Draft202012Validator(snapshot_schema, registry=registry, format_checker=FormatChecker()).validate(invalid)
         self.assertEqual(json.loads(json.dumps(snap.to_dict(), allow_nan=False)), snap.to_dict())
 
     def test_future_input_rejected_before_component_call(self):
@@ -126,6 +148,11 @@ class IntelligenceLayerTests(unittest.TestCase):
                     result = super().assess(c)
                     from dataclasses import replace
                     return replace(result, evidence_qualification=qualification)
+            # An elevated declaration is rejected before any component can run.
+            o = IntelligenceOrchestrator()
+            with self.assertRaisesRegex(ValueError, "higher qualification"):
+                o.register(registered(qualification=qualification))
+            # A component-level elevation is also rejected after canonical research registration.
             o = IntelligenceOrchestrator(); o.register(registered(Promoter()))
             result = o.run(context()).assessments[0]
             self.assertEqual(AssessmentState.UNAVAILABLE, result.state)
@@ -152,8 +179,8 @@ class IntelligenceLayerTests(unittest.TestCase):
         o = IntelligenceOrchestrator()
         with self.assertRaisesRegex(ValueError, "governance"):
             o.register(registered(qualification=EvidenceQualification.DECISION_ELIGIBLE))
-        with self.assertRaisesRegex(ValueError, "no authority"):
-            CapabilityRecord("x", "v1", EvidenceQualification.DECISION_ELIGIBLE, "evidence", (), "model")
+        with self.assertRaisesRegex(ValueError, "research_only"):
+            CapabilityRecord("x", "v1", EvidenceQualification.INDEPENDENTLY_VALIDATED, "evidence", (), "model", HASH)
 
     def test_shadow_proposal_binds_to_snapshot_and_cannot_be_promoted(self):
         o = IntelligenceOrchestrator(); o.register(registered())
@@ -169,11 +196,34 @@ class IntelligenceLayerTests(unittest.TestCase):
         self.assertEqual(5, len(registry.records))
         self.assertTrue(all(x.qualification is EvidenceQualification.RESEARCH_ONLY for x in registry.records))
 
+    def test_registration_is_bound_to_canonical_id_version_and_artifact(self):
+        for changes in ({"component_id": "btc.fabricated"},
+                        {"component_version": "v999"},
+                        {"model_sha256": "b" * 64}):
+            o = IntelligenceOrchestrator()
+            with self.assertRaises(ValueError):
+                o.register(registered(**changes))
+        with self.assertRaises(TypeError):
+            CapabilityRegistry([CapabilityRecord("btc.volatility", "v1", EvidenceQualification.RESEARCH_ONLY,
+                "fake", (), "caller", HASH)])
+        with self.assertRaisesRegex(ValueError, "research_only"):
+            CapabilityRecord("btc.volatility", "research-baseline", EvidenceQualification.INDEPENDENTLY_VALIDATED,
+                "fake", (), "caller", HASH)
+
+    def test_canonical_registry_records_match_all_orchestrator_registration_authority(self):
+        registry = CapabilityRegistry()
+        o = IntelligenceOrchestrator()
+        for record in registry.records:
+            self.assertEqual(EvidenceQualification.RESEARCH_ONLY, record.qualification)
+            o.register(registered(component_id=record.component_id))
+        self.assertEqual(5, len(o._components))
+
     def test_existing_estimator_adapter_keeps_output_unqualified(self):
         class Estimator:
             def measure(self, candles):
                 return {"score": len(candles), "probability": 0.9}
-        adapter = ExistingEstimatorAdapter("btc.momentum", "v1", HASH, HASH,
+        canonical = CapabilityRegistry().get("btc.momentum")
+        adapter = ExistingEstimatorAdapter("btc.momentum", canonical.version, canonical.artifact_sha256, HASH,
             EvidenceQualification.RESEARCH_ONLY, Estimator(), "measure")
         o = IntelligenceOrchestrator()
         o.register(registered(component=adapter, component_id="btc.momentum"))
@@ -203,7 +253,8 @@ class IntelligenceLayerTests(unittest.TestCase):
                    ("btc.multi_signal", Multi(), "extract", ()))
         orchestrator = IntelligenceOrchestrator()
         for component_id, estimator, method, options in entries:
-            adapter = ExistingEstimatorAdapter(component_id, "v1", HASH, HASH,
+            canonical = CapabilityRegistry().get(component_id)
+            adapter = ExistingEstimatorAdapter(component_id, canonical.version, canonical.artifact_sha256, HASH,
                 EvidenceQualification.RESEARCH_ONLY, estimator, method, options)
             orchestrator.register(registered(component=adapter, component_id=component_id))
         snapshot = orchestrator.run(ctx)

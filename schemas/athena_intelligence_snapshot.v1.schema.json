@@ -7,7 +7,7 @@
   "required": ["schema_version", "snapshot_id", "snapshot_timestamp", "dataset_id", "instrument_id", "venue", "assessments", "shadow_only"],
   "properties": {
     "schema_version": {"const": "athena.intelligence_snapshot.v1"}, "snapshot_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-    "snapshot_timestamp": {"type": "string", "format": "date-time"}, "dataset_id": {"type": "string"}, "instrument_id": {"type": "string"}, "venue": {"type": "string"},
+    "snapshot_timestamp": {"type": "string", "format": "date-time", "pattern": "(Z|\\+00:00)$"}, "dataset_id": {"type": "string"}, "instrument_id": {"type": "string"}, "venue": {"type": "string"},
     "assessments": {"type": "array", "items": {"$ref": "athena_intelligence_assessment.v1.schema.json"}}, "shadow_only": {"const": true}
   }
 }

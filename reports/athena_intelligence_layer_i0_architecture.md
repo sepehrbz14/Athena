@@ -51,3 +51,9 @@ These are contract and safety tests only. Passing tests do not establish predict
 ## Limitations and next boundary
 
 I0 deliberately does not choose strategy policies, evaluate model quality, or attach live custody data. Components need explicit adapters and pinned hashes from an authorized build/provenance process. Capability registry governance is application-level here and requires an independently controlled signed registry before any future promotion. Portfolio context remains optional and is never mutated. No reserved Track A data, independent-validation data, or M0–M4 material is used.
+
+## Qualification and schema integrity correction
+
+The orchestrator accepts registrations only when component ID, version, and model artifact SHA-256 match one of the five immutable canonical `DEFAULT_CAPABILITIES` records. The registry has no caller-supplied-record constructor path. Every canonical record is research-only; `authorized_by` is descriptive provenance, not authorization. Without a signed governance verifier, independently validated and decision-eligible registrations and custom elevated records fail closed. Returned assessment qualification must equal canonical registration; attempted elevation becomes unavailable with no output.
+
+Assessment and snapshot schemas constrain timestamps to UTC (`Z` or `+00:00`), consistent with runtime offset checks. Tests resolve the unmodified snapshot schema's actual relative assessment `$ref` through a JSON Schema registry and exercise valid objects plus invalid hashes, enums, required fields, non-UTC timestamps, non-finite values, and serialization round trips.

@@ -8,6 +8,7 @@ from dataclasses import asdict, is_dataclass
 
 from .contracts import AssessmentState, EvidenceQualification, IntelligenceAssessment, IntelligenceSnapshot
 from ..portfolio_simulator import PortfolioSnapshot
+from .capability_registry import CapabilityRegistry
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,7 +98,10 @@ class ComponentRegistration:
 
 
 class IntelligenceOrchestrator:
-    def __init__(self) -> None:
+    def __init__(self, registry: CapabilityRegistry | None = None) -> None:
+        if registry is not None and not isinstance(registry, CapabilityRegistry):
+            raise TypeError("orchestrator requires the canonical CapabilityRegistry")
+        self._registry = registry or CapabilityRegistry()
         self._components: dict[str, ComponentRegistration] = {}
 
     def register(self, registration: ComponentRegistration) -> None:
@@ -105,8 +109,13 @@ class IntelligenceOrchestrator:
             raise ValueError("component already registered")
         if registration.max_input_age_seconds < 0:
             raise ValueError("max_input_age_seconds must be nonnegative")
-        if registration.qualification is EvidenceQualification.DECISION_ELIGIBLE:
-            raise ValueError("decision eligibility is governance-controlled and unavailable to I0")
+        if registration.qualification is not EvidenceQualification.RESEARCH_ONLY:
+            raise ValueError("higher qualification requires a separately verified governance artifact; unavailable to I0")
+        canonical = self._registry.get(registration.component_id)
+        if (registration.component_version != canonical.version
+                or registration.model_sha256 != canonical.artifact_sha256
+                or canonical.qualification is not EvidenceQualification.RESEARCH_ONLY):
+            raise ValueError("registration identity/version/artifact does not match canonical capability record")
         self._components[registration.component_id] = registration
 
     def run(self, context: InferenceContext) -> IntelligenceSnapshot:

@@ -10,7 +10,7 @@
     "component_id": {"type": "string", "minLength": 1}, "component_version": {"type": "string", "minLength": 1},
     "model_sha256": {"$ref": "#/$defs/sha256"}, "configuration_sha256": {"$ref": "#/$defs/sha256"}, "manifest_sha256": {"$ref": "#/$defs/sha256"},
     "dataset_id": {"type": "string", "minLength": 1}, "instrument_id": {"type": "string", "minLength": 1}, "venue": {"type": "string", "minLength": 1},
-    "assessment_timestamp": {"type": "string", "format": "date-time"}, "latest_source_observation_timestamp": {"type": "string", "format": "date-time"}, "latest_input_availability_timestamp": {"type": "string", "format": "date-time"},
+    "assessment_timestamp": {"type": "string", "format": "date-time", "pattern": "(Z|\\+00:00)$"}, "latest_source_observation_timestamp": {"type": "string", "format": "date-time", "pattern": "(Z|\\+00:00)$"}, "latest_input_availability_timestamp": {"type": "string", "format": "date-time", "pattern": "(Z|\\+00:00)$"},
     "forecast_horizon_seconds": {"type": ["integer", "null"], "minimum": 1},
     "state": {"enum": ["valid", "rejected", "unavailable"]}, "output": {}, "uncertainty": {},
     "calibration_status": {"type": "string", "minLength": 1}, "evidence_qualification": {"enum": ["research_only", "shadow_only", "independently_validated", "decision_eligible"]},
