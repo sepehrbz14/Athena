@@ -257,7 +257,10 @@ def main() -> int:
                 time.sleep(0.05)
             if not socket_path.exists():
                 raise RuntimeError("broker IPC socket did not become available")
-            client_script = DEPLOY / "tests" / "client_probe.py"
+            client_script = base / "client_probe.py"
+            shutil.copy2(DEPLOY / "tests" / "client_probe.py", client_script)
+            os.chown(client_script, 0, 0)
+            os.chmod(client_script, 0o644)
             py = sys.executable
             client_env = {"PYTHONPATH": str(REPO)}
             def client(user: str, action: str, grant: Path, *args: str) -> subprocess.CompletedProcess[str]:
