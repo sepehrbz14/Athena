@@ -19,3 +19,12 @@ __all__ = [
     "ComponentRegistration", "ExistingEstimatorAdapter", "InferenceContext", "IntelligenceOrchestrator", "ShadowProposal", "ShadowRuntime",
     "CapabilityRecord", "CapabilityRegistry", "DEFAULT_CAPABILITIES",
 ]
+
+from .strategy_selection import (DEFAULT_STRATEGY_CANDIDATES, SelectionStatus, StrategyCandidate,
+                                 StrategyRequirements, StrategySelectionAssessment, StrategySelectionEngine,
+                                 SuitabilityHypothesis)
+
+__all__ += [
+    "DEFAULT_STRATEGY_CANDIDATES", "SelectionStatus", "StrategyCandidate", "StrategyRequirements",
+    "StrategySelectionAssessment", "StrategySelectionEngine", "SuitabilityHypothesis",
+]

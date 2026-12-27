@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "athena_strategy_suitability.v1.schema.json",
+  "title": "Athena I1 non-actionable strategy suitability assessment",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "selection_id", "source_snapshot_id", "dataset_id", "instrument_id",
+    "venue", "generated_at", "engine_version", "status", "selected_strategy_id", "actionable",
+    "hypotheses", "abstention_reasons"
+  ],
+  "properties": {
+    "schema_version": {"const": "athena.strategy_suitability.v1"},
+    "selection_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "source_snapshot_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "dataset_id": {"type": "string", "minLength": 1},
+    "instrument_id": {"type": "string", "minLength": 1},
+    "venue": {"type": "string", "minLength": 1},
+    "generated_at": {"type": "string", "format": "date-time", "pattern": "(Z|\\+00:00)$"},
+    "engine_version": {"type": "string", "minLength": 1},
+    "status": {"const": "abstain"},
+    "selected_strategy_id": {"type": "null"},
+    "actionable": {"const": false},
+    "hypotheses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["strategy_id", "hypothesis_generated", "context_rationale", "supporting_assessments", "missing_or_conflicting_evidence", "limitations", "actionable"],
+        "properties": {
+          "strategy_id": {"type": "string", "minLength": 1},
+          "hypothesis_generated": {"type": "boolean"},
+          "context_rationale": {"type": "array", "items": {"type": "string"}},
+          "supporting_assessments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["component_id", "component_version", "assessment_sha256", "dataset_id", "manifest_sha256", "instrument_id", "venue", "model_sha256", "configuration_sha256", "qualification", "assessment_timestamp", "latest_input_availability_timestamp"],
+              "properties": {
+                "component_id": {"type": "string", "minLength": 1},
+                "component_version": {"type": "string", "minLength": 1},
+                "assessment_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                "dataset_id": {"type": "string", "minLength": 1},
+                "manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                "instrument_id": {"type": "string", "minLength": 1},
+                "venue": {"type": "string", "minLength": 1},
+                "model_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                "configuration_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                "qualification": {"enum": ["research_only", "shadow_only", "independently_validated", "decision_eligible"]},
+                "assessment_timestamp": {"type": "string", "format": "date-time", "pattern": "(Z|\\+00:00)$"},
+                "latest_input_availability_timestamp": {"type": "string", "format": "date-time", "pattern": "(Z|\\+00:00)$"}
+              }
+            }
+          },
+          "missing_or_conflicting_evidence": {"type": "array", "items": {"type": "string"}},
+          "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+          "actionable": {"const": false}
+        }
+      }
+    },
+    "abstention_reasons": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+  }
+}
