@@ -104,7 +104,8 @@ def main() -> int:
     base = Path(tempfile.mkdtemp(prefix="athena-custody-ci-"))
     os.chmod(base, 0o755)
     backup_parent = Path("/dev/shm") / ("athena-custody-ci-" + uuid.uuid4().hex)
-    backup_parent.mkdir(mode=0o700)
+    backup_parent.mkdir(mode=0o755)
+    os.chmod(backup_parent, 0o755)
     try:
         try:
             from test_data_custody import DataCustodyTests
