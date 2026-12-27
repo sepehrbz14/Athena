@@ -116,10 +116,23 @@ The Track B service wrapper is included and integrated with the existing broker.
 
 ## Deployment package completion status
 
-- **Package implemented:** yes. The Track B authenticated Unix-domain wrapper, JSON config schema, root-pinned config/trust/policy loading, service installer/unit, identity provisioning, and synthetic acceptance harness are included.
-- **Package exercised in disposable Linux CI:** run 165 first exercised it and failed at ShellCheck due to `CDPATH= cd` warnings. Those findings were corrected; the current rerun is the acceptance evidence.
+- **Package implemented:** yes. The Track B authenticated Unix-domain wrapper, JSON configuration, pinned configuration/trust/policy checks, installer/unit, identity provisioning, and synthetic acceptance harness are included.
+- **Package exercised in disposable Linux CI:** yes. GitHub Actions run [173](https://github.com/sepehrbz14/Athena/actions/runs/52101887397) passed the disposable Ubuntu acceptance job. It exercised actual temporary UIDs, directory and file permissions, Track B peer-credential IPC, authorized admission/read, unauthorized admission denial, symlink rejection, missing-configuration/trust/audit fail-closed behavior, concurrent one-use authorization, and synthetic backup/restore inventory and ACL checks. This is ephemeral CI evidence, not production-host acceptance.
 - **Production Linux host provisioned:** no.
-- **Independent OS-level isolation verified:** no production host exists for independent acceptance. CI probes actual UIDs and OS permissions on an ephemeral runner only.
-- **External audit and backup protections verified:** no. CI checks the broker's local audit tamper/failure behavior and backup-root access controls. It does not provision WORM/append-only infrastructure or independently administered backups.
+- **Independent OS-level isolation verified:** no production host exists for independent acceptance. CI exercised real temporary UIDs and filesystem permissions on an ephemeral Ubuntu runner only.
+- **External audit and backup protections verified:** no. CI checked synthetic backup-copy/restore integrity and access restrictions plus local audit tamper/fail-closed behavior. It did not provision an external append-only/WORM service or independently administered production backups.
 
-Track A remains unavailable in production. No Track A service is configured, and the synthetic integration uses generated fixtures only. The local hash chain is not WORM. Production VM provisioning, an external audit backend, independently protected backups, a witnessed restore, and a genuine readiness-bound Track A launcher remain prerequisites.
+Track A remains unavailable in production. No Track A service is configured, and the synthetic integration uses generated fixtures only. The local hash chain is not WORM. Production VM provisioning, an external audit backend, separately administered backups and independent restore verification, and a genuine readiness-bound Track A launcher remain prerequisites.
+
+
+## Final verification for the Linux package
+
+This section supersedes earlier provisional status text in this report.
+
+- Final implementation commit before this report synchronization: `724d210497cedb3f6dc48bd3a6b66e4086d43b98`.
+- Hosted workflow: [run 173](https://github.com/sepehrbz14/Athena/actions/runs/52101887397), triggered for `724d210497cedb3f6dc48bd3a6b66e4086d43b98`; all three jobs succeeded.
+- Full standard test discovery: Ubuntu Python 3.13, **274 passed**; Windows Python 3.13, **274 passed**.
+- Disposable Linux acceptance: passed with real temporary service identities and OS permissions. The synthetic harness checked package admission and broker reads, rejected unauthorized admission IPC, direct protected storage and backup access, validated a synthetic backup/restore inventory, and exercised missing configuration, trust/audit failures, symlink rejection, and one-shot concurrent authorization.
+- Synthetic workflow artifacts: Ubuntu [artifact 17973038243](https://github.com/sepehrbz14/Athena/actions/runs/52101887397/artifacts/17973038243), SHA-256 `1c0a3a2100fda850bfaafde25abc1843e07177820ff4ebe37d2c77dec8d9709c`; Windows [artifact 17972737706](https://github.com/sepehrbz14/Athena/actions/runs/52101887397/artifacts/17972737706), SHA-256 `fc677d3a6b630861114e0e9e7194166cb300851e6f2d7fc9654585586559def2`.
+
+These results establish that the package was exercised in disposable Ubuntu CI. They do not establish production VM provisioning, independent production OS-isolation acceptance, external append-only/WORM audit retention, or separately administered production backup and restore controls. No reserved Track A data or real independent-validation data was accessed.
