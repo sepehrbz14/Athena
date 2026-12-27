@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Callable, Mapping, Protocol
 from dataclasses import asdict, is_dataclass
 
 from .contracts import AssessmentState, EvidenceQualification, IntelligenceAssessment, IntelligenceSnapshot
+from ..portfolio_simulator import PortfolioSnapshot
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +21,16 @@ class InferenceContext:
     latest_input_availability_timestamp: datetime
     input_data: object
     portfolio_context: object | None = None  # caller supplies a frozen PortfolioSnapshot only
+
+    def __post_init__(self) -> None:
+        for name in ("as_of", "latest_source_observation_timestamp", "latest_input_availability_timestamp"):
+            value = getattr(self, name)
+            if value.tzinfo is None or value.utcoffset() != timezone.utc.utcoffset(value):
+                raise ValueError(f"{name} must be timezone-aware UTC")
+        if self.latest_source_observation_timestamp > self.latest_input_availability_timestamp or self.latest_input_availability_timestamp > self.as_of:
+            raise ValueError("context timestamps violate point-in-time ordering; future input or availability rejected")
+        if self.portfolio_context is not None and not isinstance(self.portfolio_context, PortfolioSnapshot):
+            raise TypeError("portfolio_context must be an immutable PortfolioSnapshot")
 
 
 class InferenceComponent(Protocol):
@@ -117,6 +128,8 @@ class IntelligenceOrchestrator:
                 if (result.component_id != reg.component_id or result.component_version != reg.component_version
                     or result.model_sha256 != reg.model_sha256 or result.configuration_sha256 != reg.configuration_sha256):
                     raise ValueError("component provenance mismatch")
+                if result.evidence_qualification is not reg.qualification:
+                    raise ValueError("component qualification exceeds or differs from authoritative registration")
                 if (result.dataset_id != context.dataset_id or result.manifest_sha256 != context.manifest_sha256
                     or result.instrument_id != context.instrument_id or result.venue != context.venue):
                     raise ValueError("component input identity mismatch")
@@ -124,6 +137,10 @@ class IntelligenceOrchestrator:
                     raise ValueError("future assessment")
                 if result.latest_input_availability_timestamp > context.as_of:
                     raise ValueError("future component input")
+                if result.latest_source_observation_timestamp != context.latest_source_observation_timestamp:
+                    raise ValueError("component observation timestamp mismatch")
+                if result.latest_input_availability_timestamp != context.latest_input_availability_timestamp:
+                    raise ValueError("component availability timestamp mismatch")
                 assessments.append(result)
             except Exception as exc:  # isolate failures without substituting a model
                 assessments.append(self._unavailable(reg, context, f"component_error:{type(exc).__name__}"))

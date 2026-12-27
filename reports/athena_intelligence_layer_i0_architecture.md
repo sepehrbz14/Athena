@@ -33,6 +33,10 @@ States distinguish a valid output, an explicit rejected assessment, an unavailab
 
 `CapabilityRegistry` preserves the current regime, volatility, trend, momentum, and multi-signal evidence as `research_only`. Registration and runtime code reject decision-eligible qualification. Promotion requires a separately controlled governance artifact and is outside I0; a model cannot promote itself. Registry records name the existing evidence report and limitations. The in-code default is a development registry, not a production trust root or signature authority.
 
+## Contract-integrity follow-up
+
+Qualification is checked against the explicit component registration; a mismatch yields an unavailable assessment with no usable output. An assessment cannot self-assert independent validation or decision eligibility. Payloads now use tagged frozen mappings and sequences, preserving object/array identity, empty collections and nested pair arrays. Non-string map keys, non-finite numbers and unsupported values fail closed. Inference context timestamps are UTC-checked and ordered; returned observation and availability timestamps must exactly match context, as must dataset/manifest/instrument/venue identity. Portfolio context accepts only the frozen `PortfolioSnapshot` interface. Snapshot assessment collections are copied to tuples before hashing. Schema validation tests use the published assessment and snapshot JSON Schemas. Synthetic smoke coverage exercises the current regime, volatility, trend, momentum and M/V/S inference entry points; this is interface coverage only and makes no performance claim.
+
 ## Synthetic validation
 
 `tests/test_intelligence_layer.py` exercises deterministic snapshots, immutable assessment output, causality rejection, staleness, component failure isolation, hash/identity mismatch, qualification restrictions, proposal binding, registry state, and an existing-estimator adapter. Run with:

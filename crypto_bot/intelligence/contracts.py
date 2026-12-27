@@ -10,6 +10,7 @@ from enum import Enum
 import hashlib
 import json
 import re
+import math
 from typing import Any, Mapping
 
 
@@ -36,21 +37,33 @@ def _utc(value: datetime, field: str) -> None:
         raise ValueError(f"{field} must be timezone-aware UTC")
 
 
+@dataclass(frozen=True, slots=True)
+class FrozenMapping:
+    items: tuple[tuple[str, Any], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class FrozenSequence:
+    items: tuple[Any, ...]
+
+
 def _freeze(value: Any) -> Any:
-    if value is None or isinstance(value, (str, int, float, bool)):
+    if value is None or isinstance(value, (str, int, bool)):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value): raise ValueError("non-finite numbers are not valid assessment JSON")
         return value
     if isinstance(value, Mapping):
-        return tuple(sorted((str(k), _freeze(v)) for k, v in value.items()))
+        if any(not isinstance(k, str) for k in value): raise TypeError("assessment mapping keys must be strings")
+        return FrozenMapping(tuple((k, _freeze(value[k])) for k in sorted(value)))
     if isinstance(value, (list, tuple)):
-        return tuple(_freeze(v) for v in value)
+        return FrozenSequence(tuple(_freeze(v) for v in value))
     raise TypeError("assessment values must be JSON-compatible")
 
 
 def _thaw(value: Any) -> Any:
-    if isinstance(value, tuple):
-        if all(isinstance(x, tuple) and len(x) == 2 and isinstance(x[0], str) for x in value):
-            return {k: _thaw(v) for k, v in value}
-        return [_thaw(x) for x in value]
+    if isinstance(value, FrozenMapping): return {k: _thaw(v) for k, v in value.items}
+    if isinstance(value, FrozenSequence): return [_thaw(x) for x in value.items]
     return value
 
 
@@ -132,6 +145,7 @@ class IntelligenceSnapshot:
 
     def __post_init__(self) -> None:
         _utc(self.snapshot_timestamp, "snapshot_timestamp")
+        object.__setattr__(self, "assessments", tuple(self.assessments))
         if self.schema_version != SNAPSHOT_SCHEMA_VERSION or not self.shadow_only:
             raise ValueError("snapshots must use v1 schema and remain shadow_only")
         if not all(a.dataset_id == self.dataset_id and a.instrument_id == self.instrument_id and a.venue == self.venue for a in self.assessments):
