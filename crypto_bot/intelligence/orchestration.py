@@ -99,7 +99,7 @@ class ComponentRegistration:
 
 class IntelligenceOrchestrator:
     def __init__(self, registry: CapabilityRegistry | None = None) -> None:
-        if registry is not None and not isinstance(registry, CapabilityRegistry):
+        if registry is not None and type(registry) is not CapabilityRegistry:
             raise TypeError("orchestrator requires the canonical CapabilityRegistry")
         self._registry = registry or CapabilityRegistry()
         self._components: dict[str, ComponentRegistration] = {}

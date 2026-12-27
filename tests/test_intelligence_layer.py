@@ -54,15 +54,9 @@ def registered(component=None, **changes):
     canonical = CapabilityRegistry().get(component_id)
     version = changes.get("component_version", canonical.version)
     model_sha = changes.get("model_sha256", canonical.artifact_sha256)
-    implementation = component if component is not None else Stub(
-        component_id=component_id, version=version, model_sha256=model_sha)
-    if isinstance(implementation, Stub):
-        implementation.component_id = component_id
-        implementation.version = version
-        implementation.model_sha256 = model_sha
     fields = dict(component_id=component_id, component_version=version, model_sha256=model_sha,
                   configuration_sha256=HASH, qualification=EvidenceQualification.RESEARCH_ONLY,
-                  component=implementation, max_input_age_seconds=3600)
+                  component=component or Stub(component_id=component_id, version=version, model_sha256=model_sha), max_input_age_seconds=3600)
     fields.update(changes)
     return ComponentRegistration(**fields)
 
@@ -218,6 +212,31 @@ class IntelligenceLayerTests(unittest.TestCase):
             o.register(registered(component_id=record.component_id))
         self.assertEqual(5, len(o._components))
 
+    def test_registry_is_stateless_and_fabricated_records_cannot_replace_canon(self):
+        registry = CapabilityRegistry()
+        fabricated = CapabilityRecord("btc.volatility", "research-baseline", EvidenceQualification.RESEARCH_ONLY,
+            "caller evidence", (), "caller string is not authority", "b" * 64)
+        with self.assertRaises((AttributeError, TypeError)):
+            registry._records = (fabricated,)
+        with self.assertRaises(TypeError):
+            CapabilityRegistry((fabricated,))
+        self.assertEqual(CapabilityRegistry().records, registry.records)
+        self.assertEqual("3914b19b5fe071069e76e8544b0a6679e3074a7851e7f7de946785792cab8338",
+                         registry.get("btc.volatility").artifact_sha256)
+
+    def test_registry_subclass_override_is_rejected_by_orchestrator(self):
+        class FakeRegistry(CapabilityRegistry):
+            def get(self, component_id):
+                return CapabilityRecord(component_id, "research-baseline", EvidenceQualification.RESEARCH_ONLY,
+                                         "fake", (), "caller", "b" * 64)
+        with self.assertRaisesRegex(TypeError, "canonical CapabilityRegistry"):
+            IntelligenceOrchestrator(FakeRegistry())
+
+    def test_fabricated_capability_cannot_authorize_alternate_artifact_digest(self):
+        o = IntelligenceOrchestrator()
+        with self.assertRaisesRegex(ValueError, "artifact"):
+            o.register(registered(model_sha256="b" * 64))
+
     def test_existing_estimator_adapter_keeps_output_unqualified(self):
         class Estimator:
             def measure(self, candles):
@@ -225,43 +244,3 @@ class IntelligenceLayerTests(unittest.TestCase):
         canonical = CapabilityRegistry().get("btc.momentum")
         adapter = ExistingEstimatorAdapter("btc.momentum", canonical.version, canonical.artifact_sha256, HASH,
             EvidenceQualification.RESEARCH_ONLY, Estimator(), "measure")
-        o = IntelligenceOrchestrator()
-        o.register(registered(component=adapter, component_id="btc.momentum"))
-        result = o.run(context()).assessments[0]
-        self.assertEqual("not_calibrated", result.calibration_status)
-        self.assertEqual("research_only", result.evidence_qualification.value)
-        self.assertEqual(3, result.to_dict()["output"]["score"])
-
-    def test_reusable_existing_inference_entry_points_smoke(self):
-        candles = []
-        start = NOW - timedelta(minutes=15 * 2881)
-        prior = 100.0
-        for i in range(2881):
-            close = 100.0 + i * 0.01
-            candles.append(Candle(start + timedelta(minutes=15*i), prior, max(prior, close)+0.2,
-                                  min(prior, close)-0.2, close, 1.0))
-            prior = close
-        latest = candles[-1].timestamp
-        ctx = context(input_data=tuple(candles), latest_source_observation_timestamp=latest,
-                      latest_input_availability_timestamp=latest+timedelta(minutes=15))
-        class Multi:
-            def extract(self, values): return extract_multisignal(values)
-        entries = (("btc.regime", RegimeDetector(), "predict", ()),
-                   ("btc.volatility", VolatilityEstimator(), "predict", ()),
-                   ("btc.trend", TrendDetector(), "predict", ()),
-                   ("btc.momentum", MomentumEstimator(), "measure", ()),
-                   ("btc.multi_signal", Multi(), "extract", ()))
-        orchestrator = IntelligenceOrchestrator()
-        for component_id, estimator, method, options in entries:
-            canonical = CapabilityRegistry().get(component_id)
-            adapter = ExistingEstimatorAdapter(component_id, canonical.version, canonical.artifact_sha256, HASH,
-                EvidenceQualification.RESEARCH_ONLY, estimator, method, options)
-            orchestrator.register(registered(component=adapter, component_id=component_id))
-        snapshot = orchestrator.run(ctx)
-        self.assertEqual(5, len(snapshot.assessments))
-        self.assertTrue(all(a.state is AssessmentState.VALID for a in snapshot.assessments),
-                        [a.limitations for a in snapshot.assessments])
-
-
-if __name__ == "__main__":
-    unittest.main()

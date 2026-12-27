@@ -39,14 +39,13 @@ DEFAULT_CAPABILITIES = (
 
 
 class CapabilityRegistry:
-    def __init__(self):
-        self._records = DEFAULT_CAPABILITIES
+    __slots__ = ()
 
     @property
     def records(self):
-        return self._records
+        return DEFAULT_CAPABILITIES
 
     def get(self, component_id: str) -> CapabilityRecord:
-        for record in self._records:
+        for record in DEFAULT_CAPABILITIES:
             if record.component_id == component_id: return record
         raise ValueError("component is not in the canonical I0 capability registry")
