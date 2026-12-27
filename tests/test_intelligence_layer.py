@@ -244,3 +244,43 @@ class IntelligenceLayerTests(unittest.TestCase):
         canonical = CapabilityRegistry().get("btc.momentum")
         adapter = ExistingEstimatorAdapter("btc.momentum", canonical.version, canonical.artifact_sha256, HASH,
             EvidenceQualification.RESEARCH_ONLY, Estimator(), "measure")
+        o = IntelligenceOrchestrator()
+        o.register(registered(component=adapter, component_id="btc.momentum"))
+        result = o.run(context()).assessments[0]
+        self.assertEqual("not_calibrated", result.calibration_status)
+        self.assertEqual("research_only", result.evidence_qualification.value)
+        self.assertEqual(3, result.to_dict()["output"]["score"])
+
+    def test_reusable_existing_inference_entry_points_smoke(self):
+        candles = []
+        start = NOW - timedelta(minutes=15 * 2881)
+        prior = 100.0
+        for i in range(2881):
+            close = 100.0 + i * 0.01
+            candles.append(Candle(start + timedelta(minutes=15*i), prior, max(prior, close)+0.2,
+                                  min(prior, close)-0.2, close, 1.0))
+            prior = close
+        latest = candles[-1].timestamp
+        ctx = context(input_data=tuple(candles), latest_source_observation_timestamp=latest,
+                      latest_input_availability_timestamp=latest+timedelta(minutes=15))
+        class Multi:
+            def extract(self, values): return extract_multisignal(values)
+        entries = (("btc.regime", RegimeDetector(), "predict", ()),
+                   ("btc.volatility", VolatilityEstimator(), "predict", ()),
+                   ("btc.trend", TrendDetector(), "predict", ()),
+                   ("btc.momentum", MomentumEstimator(), "measure", ()),
+                   ("btc.multi_signal", Multi(), "extract", ()))
+        orchestrator = IntelligenceOrchestrator()
+        for component_id, estimator, method, options in entries:
+            canonical = CapabilityRegistry().get(component_id)
+            adapter = ExistingEstimatorAdapter(component_id, canonical.version, canonical.artifact_sha256, HASH,
+                EvidenceQualification.RESEARCH_ONLY, estimator, method, options)
+            orchestrator.register(registered(component=adapter, component_id=component_id))
+        snapshot = orchestrator.run(ctx)
+        self.assertEqual(5, len(snapshot.assessments))
+        self.assertTrue(all(a.state is AssessmentState.VALID for a in snapshot.assessments),
+                        [a.limitations for a in snapshot.assessments])
+
+
+if __name__ == "__main__":
+    unittest.main()
