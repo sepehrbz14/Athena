@@ -136,3 +136,12 @@ This section supersedes earlier provisional status text in this report.
 - Synthetic workflow artifacts: Ubuntu [artifact 17973038243](https://github.com/sepehrbz14/Athena/actions/runs/52101887397/artifacts/17973038243), SHA-256 `1c0a3a2100fda850bfaafde25abc1843e07177820ff4ebe37d2c77dec8d9709c`; Windows [artifact 17972737706](https://github.com/sepehrbz14/Athena/actions/runs/52101887397/artifacts/17972737706), SHA-256 `fc677d3a6b630861114e0e9e7194166cb300851e6f2d7fc9654585586559def2`.
 
 These results establish that the package was exercised in disposable Ubuntu CI. They do not establish production VM provisioning, independent production OS-isolation acceptance, external append-only/WORM audit retention, or separately administered production backup and restore controls. No reserved Track A data or real independent-validation data was accessed.
+
+
+## Ubuntu 24.04 reference-target verification
+
+GitHub Actions [run 175](https://github.com/sepehrbz14/Athena/actions/runs/52104960862) passed for commit `04717d10bc93d355052993629aa2a61571857936`. The workflow ran on Ubuntu 24.04, Ubuntu latest (26.04 at this run), and Windows latest. Python 3.13 full discovery passed with 274 tests on each OS lane. The separate Linux custody acceptance job also ran on Ubuntu 24.04 and passed the synthetic host-level checks: actual temporary identities and storage permissions, peer-credential broker IPC, authorized admission/read, unauthorized access denial, audit failure behavior, one-use authorization, and synthetic backup/restore checks. ShellCheck and systemd unit validation ran as part of that acceptance job.
+
+The Ubuntu 24.04 synthetic acceptance artifact is [17974820269](https://github.com/sepehrbz14/Athena/actions/runs/52104960862/artifacts/17974820269), SHA-256 `3784745c721bfcc1a34f155c1e021997300a65766a4dc1ec534f8b932e66398d`. Ubuntu latest artifact: [17974097840](https://github.com/sepehrbz14/Athena/actions/runs/52104960862/artifacts/17974097840), SHA-256 `575a8a71d52d13abd89bc9cf3a00a8e4f6eca121afdb4250015ee7d29455a4eb`. Windows artifact: [17974765404](https://github.com/sepehrbz14/Athena/actions/runs/52104960862/artifacts/17974765404), SHA-256 `5fbfb40fe0e3a66e23a901499e7193b9b5f79813353ca51bd88003df20c24d4b`.
+
+This confirms the package against its declared Ubuntu Server 24.04 reference target in disposable CI. It does not claim production provisioning, independent production security acceptance, external WORM retention, independent backup custody, or Track A readiness.
