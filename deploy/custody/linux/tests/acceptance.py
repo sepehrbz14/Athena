@@ -31,7 +31,10 @@ ADMIN = "athena-custody-admin"
 
 
 def checked(args: list[str], *, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(args, cwd=cwd, check=True, text=True, capture_output=True)
+    result = subprocess.run(args, cwd=cwd, text=True, capture_output=True)
+    if result.returncode:
+        raise RuntimeError(f"command failed {args!r}: {result.stderr.strip()}\n{result.stdout.strip()}")
+    return result
 
 
 def as_user(user: str, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
