@@ -210,6 +210,40 @@ class CrossLayerReadinessTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "does not match PortfolioSnapshot"):
             CrossLayerReadinessEngine().assess(selection, i2, false_observation, portfolio)
 
+        unknown_static = replace(i3, constraints=i3.constraints +
+                                 (replace(i3.constraints[0], constraint_id="invented_static_policy"),),
+                                 assessment_id="")
+        with self.assertRaisesRegex(ValueError, "constraint catalog mismatch"):
+            CrossLayerReadinessEngine().assess(selection, i2, unknown_static, portfolio)
+        unknown_instrument = replace(i3, constraints=i3.constraints +
+                                     (replace(i3.constraints[-1],
+                                              constraint_id="max_instrument_notional_usdt:SOLUSDT-PERP"),),
+                                     assessment_id="")
+        with self.assertRaisesRegex(ValueError, "constraint catalog mismatch"):
+            CrossLayerReadinessEngine().assess(selection, i2, unknown_instrument, portfolio)
+        missing_required = replace(i3, constraints=i3.constraints[:-1], assessment_id="")
+        with self.assertRaisesRegex(ValueError, "constraint catalog mismatch"):
+            CrossLayerReadinessEngine().assess(selection, i2, missing_required, portfolio)
+        duplicate = replace(i3, constraints=i3.constraints + (i3.constraints[0],), assessment_id="")
+        with self.assertRaisesRegex(ValueError, "duplicate constraint"):
+            CrossLayerReadinessEngine().assess(selection, i2, duplicate, portfolio)
+
+    def test_complete_constraint_catalog_accepts_all_portfolio_instruments(self):
+        config = PortfolioRiskConfig()
+        portfolio = make_portfolio(config=config, positions=(
+            position("btc", "BTCUSDT-PERP"), position("eth", "ETHUSDT-PERP")),
+            pending_orders=(order("sol", "SOLUSDT-PERP"),))
+        selection = make_selection()
+        i2 = PortfolioContextEngine().assess(selection, portfolio, target_instrument_id="BTCUSDT-PERP")
+        i3 = RiskPolicyContextEngine().assess(i2, portfolio, config)
+        result = CrossLayerReadinessEngine().assess(selection, i2, i3, portfolio)
+        ids = {item.constraint_id for item in result.account_policy_diagnostics}
+        for instrument in ("BTCUSDT-PERP", "ETHUSDT-PERP", "SOLUSDT-PERP"):
+            self.assertIn(f"max_instrument_notional_usdt:{instrument}", ids)
+            self.assertIn(f"maintenance_margin_rate:{instrument}", ids)
+        self.assertIn("configured_entry_leverage", ids)
+        self.assertIn("maintenance_margin_rate:default", ids)
+
     def test_missing_risk_configuration_is_explicitly_incomplete_not_repaired(self):
         portfolio = make_portfolio(risk_config_sha256=None)
         selection = make_selection()
@@ -368,6 +402,16 @@ class CrossLayerReadinessTests(unittest.TestCase):
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
         validator = Draft202012Validator(schema, format_checker=FormatChecker())
         validator.validate(result.to_dict())
+        candidate_payload = result.to_dict()["candidates"]
+        invalid_candidate_sets = (
+            candidate_payload[:-1],
+            candidate_payload[:-1] + [dict(candidate_payload[0])],
+            candidate_payload[:-1] + [{**candidate_payload[-1], "strategy_id": "unknown_strategy"}],
+        )
+        for candidates in invalid_candidate_sets:
+            with self.subTest(candidate_ids=[item["strategy_id"] for item in candidates]):
+                with self.assertRaises(Exception):
+                    validator.validate({**result.to_dict(), "candidates": candidates})
         invalid_cases = (
             {**result.to_dict(), "readiness_state": "approved"},
             {**result.to_dict(), "selected_strategy_id": "trend_following"},
