@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athena.local/schemas/athena_i0_i4_unified_shadow_pipeline.v1.schema.json",
+  "title": "Athena I0-I4 unified shadow pipeline v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "pipeline_assessment_id", "i0_snapshot", "i1_assessment", "i2_assessment", "i3_assessment", "i4_assessment", "portfolio_snapshot_sha256", "risk_config_sha256", "status", "selected_strategy_id", "actionable"],
+  "properties": {
+    "schema_version": {"const": "athena.i0_i4_unified_shadow_pipeline.v1"},
+    "pipeline_assessment_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "i0_snapshot": {"type": "object"},
+    "i1_assessment": {"type": "object"},
+    "i2_assessment": {"type": "object"},
+    "i3_assessment": {"type": "object"},
+    "i4_assessment": {"type": "object"},
+    "portfolio_snapshot_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "risk_config_sha256": {"oneOf": [{"type": "string", "pattern": "^[0-9a-f]{64}$"}, {"type": "null"}]},
+    "status": {"const": "abstain"},
+    "selected_strategy_id": {"type": "null"},
+    "actionable": {"const": false}
+  }
+}

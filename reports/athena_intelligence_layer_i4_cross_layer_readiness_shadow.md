@@ -62,4 +62,4 @@ python -m unittest discover -s tests -v
 
 ## Verification state
 
-Local verification: `python -m unittest tests.test_intelligence_cross_layer_readiness -v` passed 15 focused tests, and `python -m unittest discover -s tests -v` passed all 351 tests. Hosted CI must verify the exact published commit; it demonstrates software behavior only, not predictive qualification or governance authorization.
+I4.1 verification: 16 focused tests and 352 full regression tests passed locally; hosted CI run 191 passed Ubuntu 24.04, Ubuntu latest, Windows, and synthetic Linux custody acceptance. This verifies contract behavior only, not predictive qualification or governance authorization.
