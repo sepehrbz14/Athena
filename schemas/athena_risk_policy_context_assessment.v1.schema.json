@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athena.local/schemas/athena_risk_policy_context_assessment.v1.schema.json",
+  "title": "Athena I3 Portfolio Risk Policy Context Assessment v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "assessment_id",
+    "source_i2_assessment_id",
+    "source_i1_selection_id",
+    "portfolio_snapshot_sha256",
+    "risk_config_sha256",
+    "risk_configuration_status",
+    "portfolio_snapshot_timestamp",
+    "generated_at",
+    "engine_version",
+    "status",
+    "selected_strategy_id",
+    "actionable",
+    "constraints",
+    "limitations",
+    "abstention_reasons"
+  ],
+  "properties": {
+    "schema_version": {"const": "athena.risk_policy_context_assessment.v1"},
+    "assessment_id": {"$ref": "#/$defs/sha256"},
+    "source_i2_assessment_id": {"$ref": "#/$defs/sha256"},
+    "source_i1_selection_id": {"$ref": "#/$defs/sha256"},
+    "portfolio_snapshot_sha256": {"$ref": "#/$defs/sha256"},
+    "risk_config_sha256": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+    "risk_configuration_status": {
+      "enum": ["matched", "missing_snapshot_provenance", "config_object_unavailable"]
+    },
+    "portfolio_snapshot_timestamp": {"$ref": "#/$defs/utcDateTime"},
+    "generated_at": {"$ref": "#/$defs/utcDateTime"},
+    "engine_version": {"type": "string", "minLength": 1},
+    "status": {"const": "abstain"},
+    "selected_strategy_id": {"type": "null"},
+    "actionable": {"const": false},
+    "constraints": {"type": "array", "items": {"$ref": "#/$defs/constraint"}},
+    "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "abstention_reasons": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "utcDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "finiteNumberOrNull": {
+      "oneOf": [
+        {"type": "number", "minimum": -1.0e308, "maximum": 1.0e308},
+        {"type": "null"}
+      ]
+    },
+    "constraint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["constraint_id", "observed_value", "configured_threshold", "headroom", "status", "comparison", "notes"],
+      "properties": {
+        "constraint_id": {"type": "string", "minLength": 1},
+        "observed_value": {"$ref": "#/$defs/finiteNumberOrNull"},
+        "configured_threshold": {"$ref": "#/$defs/finiteNumberOrNull"},
+        "headroom": {"$ref": "#/$defs/finiteNumberOrNull"},
+        "status": {"enum": ["within_limit", "at_limit", "exceeded", "unavailable", "informational"]},
+        "comparison": {"enum": ["maximum", "minimum", "informational", "configuration_reference", "unavailable"]},
+        "notes": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      }
+    }
+  }
+}

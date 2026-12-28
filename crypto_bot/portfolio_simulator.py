@@ -26,6 +26,7 @@ from .risk import PositionSizer, RiskConfig
 
 
 UTC = timezone.utc
+PORTFOLIO_RISK_CONFIG_SCHEMA_VERSION = "athena.portfolio_risk_config.v1"
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +116,18 @@ class PortfolioRiskConfig:
     margin_warning_utilization: float = 0.80
     estimated_round_trip_cost_pct: float = 0.002
     minimum_quantity: float = 0.000001
+
+    @property
+    def canonical_sha256(self) -> str:
+        """Stable identity for the exact immutable config consumed by this run."""
+        if type(self) is not PortfolioRiskConfig:
+            raise TypeError("risk configuration identity requires the canonical PortfolioRiskConfig type")
+        body = {
+            "schema_version": PORTFOLIO_RISK_CONFIG_SCHEMA_VERSION,
+            "configuration": {name: getattr(self, name) for name in self.__dataclass_fields__},
+        }
+        encoded = json.dumps(body, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+        return hashlib.sha256(encoded).hexdigest()
 
     def __post_init__(self) -> None:
         finite_positive = (
@@ -238,6 +251,7 @@ class PortfolioSnapshot:
     positions: tuple[PositionSnapshot, ...]
     pending_orders: tuple[PendingOrderSnapshot, ...]
     recent_rejections: tuple["PortfolioRejection", ...]
+    risk_config_sha256: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -455,6 +469,7 @@ class ConcurrentPortfolioSimulator:
             drawdown_fraction=(1 - equity / self.peak_equity if self.peak_equity > 0 else 0.0),
             return_fraction=(equity / self.initial_equity - 1), positions=positions,
             pending_orders=pending, recent_rejections=tuple(self.rejections[-100:]),
+            risk_config_sha256=self.config.canonical_sha256,
         )
 
     def run(

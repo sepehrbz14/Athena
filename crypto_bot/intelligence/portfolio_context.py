@@ -216,6 +216,10 @@ def _digest(value: Any) -> str:
 
 
 def _selection_is_canonical(selection: StrategySelectionAssessment) -> bool:
+    # Subclasses can override ``to_dict`` and otherwise present a fabricated
+    # digest body. Keep provenance checks bound to the exact I1 contract type.
+    if type(selection) is not StrategySelectionAssessment:
+        return False
     body = selection.to_dict()
     supplied = body.pop("selection_id", None)
     return (supplied == _digest(body) and selection.status is SelectionStatus.ABSTAIN
@@ -229,7 +233,7 @@ class PortfolioContextEngine:
 
     def assess(self, selection: StrategySelectionAssessment, portfolio: PortfolioSnapshot,
                *, target_instrument_id: str) -> PortfolioContextAssessment:
-        if not isinstance(selection, StrategySelectionAssessment):
+        if type(selection) is not StrategySelectionAssessment:
             raise TypeError("I2 requires an immutable I1 StrategySelectionAssessment")
         if not isinstance(portfolio, PortfolioSnapshot):
             raise TypeError("I2 requires an immutable PortfolioSnapshot")
