@@ -30,6 +30,8 @@ For each supplied canonical I1 candidate, I4 preserves whether I1 generated its 
 
 The account-level output carries all I3 policy diagnostics, a deduplicated blocker list, and limitations. Exceeded constraints are called out explicitly. At-limit and unavailable states remain visible in the diagnostic records. Research-only evidence is preserved as such; it is never promoted.
 
+I4 validates the complete I3 constraint catalog against the target instrument and all instruments represented by positions and pending orders. Static IDs are fixed to the I3 contract; both instrument-specific families must match that derived set exactly. Unknown, duplicate, missing, or unexpected diagnostics are rejected in matched, missing-provenance, and unavailable-config states. The published schema requires exactly one candidate for each canonical strategy ID using Draft 2020-12 `contains`/`minContains`/`maxContains` constraints.
+
 Readiness states:
 
 - `context_incomplete`: required linked context is missing or inconsistent, including unavailable config policy thresholds or missing candidate exposure.

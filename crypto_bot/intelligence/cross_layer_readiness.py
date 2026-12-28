@@ -35,6 +35,13 @@ from .contracts import EvidenceQualification
 SCHEMA_VERSION = "athena.cross_layer_readiness_assessment.v1"
 ENGINE_VERSION = "i4-shadow.1"
 _SHA256 = set("0123456789abcdef")
+_I3_STATIC_CONSTRAINT_IDS = frozenset({
+    "max_gross_exposure_usdt", "max_simultaneous_positions", "max_used_margin_fraction",
+    "minimum_free_collateral_usdt", "max_aggregate_stop_risk_usdt", "max_leverage",
+    "max_entry_risk_usdt", "max_participation_rate", "minimum_quantity",
+    "configured_entry_leverage", "margin_warning_utilization", "maintenance_margin_requirement",
+    "maintenance_margin_rate:default",
+})
 
 
 class ReadinessState(str, Enum):
@@ -364,7 +371,7 @@ def _check_i2(value: PortfolioContextAssessment) -> None:
         raise TypeError("I2 strategy exposure observations must be canonical immutable records")
 
 
-def _check_i3(value: RiskPolicyContextAssessment) -> None:
+def _check_i3(value: RiskPolicyContextAssessment, snapshot: PortfolioSnapshot, instrument_id: str) -> None:
     if type(value) is not RiskPolicyContextAssessment:
         raise TypeError("I4 requires the exact canonical I3 RiskPolicyContextAssessment type")
     body = value.to_dict()
@@ -381,6 +388,15 @@ def _check_i3(value: RiskPolicyContextAssessment) -> None:
     ids = [item.constraint_id for item in value.constraints]
     if len(ids) != len(set(ids)):
         raise ValueError("I3 contains duplicate constraint identifiers")
+    instruments = {instrument_id} | {item.instrument_id for item in snapshot.positions} \
+        | {item.instrument_id for item in snapshot.pending_orders}
+    expected = set(_I3_STATIC_CONSTRAINT_IDS)
+    expected.update(f"max_instrument_notional_usdt:{instrument}" for instrument in instruments)
+    expected.update(f"maintenance_margin_rate:{instrument}" for instrument in instruments)
+    actual = set(ids)
+    if actual != expected:
+        raise ValueError(f"I3 constraint catalog mismatch; missing={sorted(expected - actual)}, "
+                         f"unknown_or_unexpected={sorted(actual - expected)}")
 
 
 def _verify_config_status(i3: RiskPolicyContextAssessment, snapshot: PortfolioSnapshot,
@@ -570,7 +586,7 @@ class CrossLayerReadinessEngine:
             raise TypeError("I4 requires the exact immutable PortfolioSnapshot type")
         _check_i1(i1)
         _check_i2(i2)
-        _check_i3(i3)
+        _check_i3(i3, portfolio, i1.instrument_id)
         _utc(portfolio.timestamp, "portfolio snapshot timestamp")
 
         if i2.source_selection_id != i1.selection_id:
