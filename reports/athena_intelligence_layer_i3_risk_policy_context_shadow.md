@@ -59,4 +59,4 @@ python -m unittest discover -s tests -v
 
 ## Verification state
 
-Local verification on Python 3.13: the focused I3/I2 test command passed 26 tests, and standard discovery (`python -m unittest discover -s tests -v`) passed all 336 tests. Hosted Ubuntu 24.04, Ubuntu latest, Windows, and dedicated Linux custody acceptance remain pending for the final published commit.
+Local verification on Python 3.13: the focused I3/I2 test command passed 26 tests, and standard discovery (`python -m unittest discover -s tests -v`) passed all 336 tests. Hosted run [188](https://github.com/sepehrbz14/Athena/actions/runs/52210235512), for source commit `d615198c176a344111e5c242291abb6af610a2f7`, passed all 336 regression tests on Ubuntu 24.04, Ubuntu latest, and Windows; the dedicated synthetic Linux custody acceptance also passed. The final report-only commit receives its own hosted matrix run, recorded in the delivery summary.
