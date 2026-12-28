@@ -314,15 +314,11 @@ def _direction(assessment: IntelligenceAssessment | None) -> int:
 class StrategySelectionEngine:
     """Produces deterministic candidate hypotheses and always abstains."""
 
-    __slots__ = ("_candidates", "_registry")
-
-    def __init__(self) -> None:
-        self._candidates = DEFAULT_STRATEGY_CANDIDATES
-        self._registry = CapabilityRegistry()
+    __slots__ = ()
 
     @property
     def candidates(self) -> tuple[StrategyCandidate, ...]:
-        return self._candidates
+        return DEFAULT_STRATEGY_CANDIDATES
 
     def assess(self, snapshot: IntelligenceSnapshot) -> StrategySelectionAssessment:
         if not isinstance(snapshot, IntelligenceSnapshot):
@@ -334,6 +330,8 @@ class StrategySelectionEngine:
         assessments = {item.component_id: item for item in snapshot.assessments}
         if len(assessments) != len(snapshot.assessments):
             raise ValueError("duplicate component assessments are invalid")
+        registry = CapabilityRegistry()
+        candidates = DEFAULT_STRATEGY_CANDIDATES
         global_provenance_errors = []
         manifest_ids = {item.manifest_sha256 for item in snapshot.assessments}
         if len(manifest_ids) > 1:
@@ -357,7 +355,7 @@ class StrategySelectionEngine:
                 global_provenance_errors.append(f"provenance_mismatch:{item.component_id}")
                 continue
             try:
-                canonical = self._registry.get(item.component_id)
+                canonical = registry.get(item.component_id)
             except ValueError:
                 global_provenance_errors.append(f"unknown_component:{item.component_id}")
                 continue
@@ -365,8 +363,9 @@ class StrategySelectionEngine:
                     or item.evidence_qualification is not canonical.qualification):
                 global_provenance_errors.append(f"canonical_identity_mismatch:{item.component_id}")
 
-        hypotheses = tuple(self._assess_candidate(candidate, snapshot, assessments, global_provenance_errors)
-                           for candidate in self._candidates)
+        hypotheses = tuple(self._assess_candidate(candidate, snapshot, assessments,
+                                                  global_provenance_errors, registry)
+                           for candidate in candidates)
         reasons = ["I1 never selects or authorizes a strategy"]
         if global_provenance_errors:
             reasons.extend(sorted(set(global_provenance_errors)))
@@ -392,6 +391,7 @@ class StrategySelectionEngine:
         snapshot: IntelligenceSnapshot,
         assessments: dict[str, IntelligenceAssessment],
         global_provenance_errors: list[str],
+        registry: CapabilityRegistry,
     ) -> SuitabilityHypothesis:
         reasons: list[str] = []
         references: list[AssessmentReference] = []
@@ -419,7 +419,7 @@ class StrategySelectionEngine:
                 all_fresh_valid = False
                 continue
             relevant[component_id] = assessment
-            canonical = self._registry.get(component_id)
+            canonical = registry.get(component_id)
             references.append(AssessmentReference(
                 component_id=component_id,
                 component_version=assessment.component_version,

@@ -204,6 +204,40 @@ class StrategySelectionTests(unittest.TestCase):
             StrategyRequirements(("btc.regime",), ("bull_trend",),
                                  minimum_qualification=EvidenceQualification.RESEARCH_ONLY)
 
+    def test_engine_has_no_replaceable_registry_or_candidate_state(self):
+        engine = StrategySelectionEngine()
+        fabricated_registry = CapabilityRegistry()
+        with self.assertRaises(AttributeError):
+            engine._registry = fabricated_registry
+        with self.assertRaises(AttributeError):
+            engine._candidates = ()
+        with self.assertRaises(AttributeError):
+            engine.candidates = ()
+        self.assertEqual(DEFAULT_STRATEGY_CANDIDATES, engine.candidates)
+
+    def test_fabricated_registry_cannot_change_research_qualification(self):
+        class FakeRegistry(CapabilityRegistry):
+            def get(self, component_id):
+                record = super().get(component_id)
+                return replace(record, qualification=EvidenceQualification.INDEPENDENTLY_VALIDATED)
+
+        engine = StrategySelectionEngine()
+        with self.assertRaises(AttributeError):
+            engine._registry = FakeRegistry()
+        result = engine.assess(snapshot("btc.regime", "btc.trend"))
+        self.assertEqual(SelectionStatus.ABSTAIN, result.status)
+        self.assertTrue(any("insufficient_qualification" in reason
+                            for item in result.hypotheses for reason in item.missing_or_conflicting_evidence))
+
+    def test_valid_v1_output_contains_only_canonical_strategy_ids(self):
+        result = StrategySelectionEngine().assess(snapshot("btc.regime", "btc.trend"))
+        actual = {item.strategy_id for item in result.hypotheses}
+        expected = {"trend_following", "breakout", "momentum", "mean_reversion"}
+        self.assertEqual(expected, actual)
+        self.assertEqual("abstain", result.to_dict()["status"])
+        self.assertIsNone(result.to_dict()["selected_strategy_id"])
+        self.assertFalse(result.to_dict()["actionable"])
+
     def test_schema_matches_runtime_contract(self):
         result = StrategySelectionEngine().assess(
             snapshot("btc.regime", "btc.trend", "btc.momentum", "btc.volatility", "btc.multi_signal"))
