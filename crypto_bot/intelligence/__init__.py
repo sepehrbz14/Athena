@@ -29,9 +29,6 @@ __all__ += [
     "StrategySelectionAssessment", "StrategySelectionEngine", "SuitabilityHypothesis",
 ]
 
-from .unified_shadow_pipeline import I0I4ShadowPipeline, UnifiedShadowPipelineAssessment
-__all__ += ["I0I4ShadowPipeline", "UnifiedShadowPipelineAssessment"]
-
 from .portfolio_context import (AccountContextDiagnostics, PortfolioContextAssessment,
                                 PortfolioContextEngine, PortfolioExposureGroup,
                                 StrategyExposureObservation)

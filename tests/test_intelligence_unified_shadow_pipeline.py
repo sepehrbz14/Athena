@@ -8,11 +8,13 @@ import unittest
 from unittest.mock import patch
 
 from jsonschema import Draft202012Validator, FormatChecker
+from referencing import Registry, Resource
 
 from crypto_bot.intelligence import (
     AssessmentState, CapabilityRegistry, ComponentRegistration, EvidenceQualification,
     I0I4ShadowPipeline, InferenceContext, IntelligenceAssessment, IntelligenceOrchestrator,
     PortfolioContextEngine, RiskConfigurationStatus, StrategySelectionEngine,
+    UnifiedShadowPipelineAssessment,
 )
 from crypto_bot.intelligence.orchestration import InferenceComponent
 from crypto_bot.portfolio_simulator import PortfolioRiskConfig, PortfolioSafetyState, PortfolioSnapshot
@@ -91,9 +93,33 @@ class UnifiedShadowPipelineTests(unittest.TestCase):
         self.assertIsNone(result.selected_strategy_id)
         self.assertEqual("abstain", result.status)
         self.assertFalse(result.actionable)
-        schema = json.loads((Path(__file__).resolve().parents[1] / "schemas" /
-                             "athena_i0_i4_unified_shadow_pipeline.v1.schema.json").read_text(encoding="utf-8"))
-        Draft202012Validator(schema, format_checker=FormatChecker()).validate(result.to_dict())
+        schema_dir = Path(__file__).resolve().parents[1] / "schemas"
+        schema_path = schema_dir / "athena_i0_i4_unified_shadow_pipeline.v1.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        resources = []
+        for path in schema_dir.glob("*.schema.json"):
+            document = json.loads(path.read_text(encoding="utf-8"))
+            resources.append((f"https://athena.local/schemas/{path.name}",
+                              Resource.from_contents(document)))
+        registry = Registry().with_resources(resources)
+        validator = Draft202012Validator(schema, format_checker=FormatChecker(), registry=registry)
+        valid_payload = result.to_dict()
+        validator.validate(valid_payload)
+        invalid_payloads = []
+        for field in ("i0_snapshot", "i1_assessment", "i2_assessment", "i3_assessment", "i4_assessment"):
+            invalid_payloads.append({**valid_payload, field: {}})
+        invalid_payloads.append({**valid_payload, "i1_assessment": {
+            **valid_payload["i1_assessment"], "schema_version": "wrong.version"}})
+        invalid_payloads.append({**valid_payload, "i2_assessment": {
+            **valid_payload["i2_assessment"], "status": "approved"}})
+        invalid_payloads.append({**valid_payload, "i3_assessment": {
+            **valid_payload["i3_assessment"], "unexpected": True}})
+        invalid_payloads.append({**valid_payload, "i4_assessment": {
+            key: value for key, value in valid_payload["i4_assessment"].items()
+            if key != "source_i3_assessment_id"}})
+        for invalid in invalid_payloads:
+            with self.assertRaises(Exception):
+                validator.validate(invalid)
 
     def test_component_failure_propagates_as_unavailable_and_abstention(self):
         pipeline, context, _, config = setup_pipeline(failed_component="btc.trend")
@@ -155,6 +181,29 @@ class UnifiedShadowPipelineTests(unittest.TestCase):
             pipeline.run(context, "ETHUSDT-PERP", config)
         with self.assertRaisesRegex(ValueError, "risk config"):
             pipeline.run(context, "BTCUSDT-PERP", PortfolioRiskConfig(max_leverage=2.0))
+
+    def test_unified_contract_rejects_broken_constituent_chains(self):
+        pipeline, context, _, config = setup_pipeline()
+        result = pipeline.run(context, "BTCUSDT-PERP", config)
+        bad_i1 = replace(result.i1_assessment, source_snapshot_id="f" * 64, selection_id="")
+        bad_i2 = replace(result.i2_assessment, source_selection_id="f" * 64, assessment_id="")
+        bad_i3 = replace(result.i3_assessment, source_i1_selection_id="f" * 64, assessment_id="")
+        bad_i4 = replace(result.i4_assessment, source_i2_assessment_id="f" * 64, assessment_id="")
+        cases = (
+            ({"i1_assessment": bad_i1}, "I1 source snapshot"),
+            ({"i2_assessment": bad_i2}, "I2 source selection"),
+            ({"i3_assessment": bad_i3}, "I3 provenance"),
+            ({"i4_assessment": bad_i4}, "I4 provenance"),
+            ({"portfolio_snapshot_sha256": "f" * 64}, "portfolio snapshot identities"),
+            ({"risk_config_sha256": "f" * 64}, "risk configuration identities"),
+        )
+        for changes, expected in cases:
+            with self.subTest(expected=expected), self.assertRaisesRegex(ValueError, expected):
+                replace(result, pipeline_assessment_id="", **changes)
+
+        bad_instrument = replace(result.i4_assessment, instrument_id="ETHUSDT-PERP", assessment_id="")
+        with self.assertRaisesRegex(ValueError, "instrument or venue identities"):
+            replace(result, i4_assessment=bad_instrument, pipeline_assessment_id="")
 
     def test_same_portfolio_object_is_passed_to_i2_i3_i4(self):
         pipeline, context, port, config = setup_pipeline()
