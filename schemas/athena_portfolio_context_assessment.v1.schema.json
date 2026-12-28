@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "athena_portfolio_context_assessment.v1.schema.json",
+  "title": "Athena I2 shadow-only portfolio context diagnostics",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "assessment_id", "source_selection_id", "portfolio_snapshot_sha256", "target_instrument_id", "portfolio_snapshot_timestamp", "generated_at", "engine_version", "status", "selected_strategy_id", "actionable", "diagnostics", "strategy_exposures", "abstention_reasons"],
+  "properties": {
+    "schema_version": {"const": "athena.portfolio_context_assessment.v1"},
+    "assessment_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "source_selection_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "portfolio_snapshot_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "target_instrument_id": {"type": "string", "minLength": 1},
+    "portfolio_snapshot_timestamp": {"type": "string", "format": "date-time", "pattern": "(Z|\\+00:00)$"},
+    "generated_at": {"type": "string", "format": "date-time", "pattern": "(Z|\\+00:00)$"},
+    "engine_version": {"type": "string", "minLength": 1},
+    "status": {"const": "abstain"},
+    "selected_strategy_id": {"type": "null"},
+    "actionable": {"const": false},
+    "diagnostics": {
+      "type": "object", "additionalProperties": false,
+      "required": ["equity_usdt", "drawdown_fraction", "gross_exposure_usdt", "aggregate_stop_risk_usdt", "available_collateral_usdt", "used_margin_usdt", "reserved_margin_usdt", "reserved_collateral_usdt", "maintenance_margin_usdt", "margin_utilization", "initial_margin_utilization", "safety_state", "liquidation_required", "position_count", "exposure_group_count", "pending_order_count", "exposure_groups", "observation_notes"],
+      "properties": {
+        "equity_usdt": {"type": "number"}, "drawdown_fraction": {"type": "number"},
+        "gross_exposure_usdt": {"type": "number"}, "aggregate_stop_risk_usdt": {"type": "number"},
+        "available_collateral_usdt": {"type": "number"}, "used_margin_usdt": {"type": "number"},
+        "reserved_margin_usdt": {"type": "number"}, "reserved_collateral_usdt": {"type": "number"},
+        "maintenance_margin_usdt": {"type": "number"},
+        "margin_utilization": {"type": ["number", "null"]}, "initial_margin_utilization": {"type": ["number", "null"]},
+        "safety_state": {"enum": ["NORMAL", "MARGIN_WARNING", "LIQUIDATION_REQUIRED", "LIQUIDATION_IN_PROGRESS", "LIQUIDATED_SOLVENT", "INSOLVENT", "PERMANENTLY_HALTED"]},
+        "liquidation_required": {"type": "boolean"}, "position_count": {"type": "integer", "minimum": 0},
+        "exposure_group_count": {"type": "integer", "minimum": 0},
+        "pending_order_count": {"type": "integer", "minimum": 0},
+        "exposure_groups": {"type": "array", "items": {"$ref": "#/$defs/exposureGroup"}},
+        "observation_notes": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "strategy_exposures": {"type": "array", "items": {"$ref": "#/$defs/strategyExposure"}},
+    "abstention_reasons": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+  },
+  "$defs": {
+    "exposureGroup": {
+      "type": "object", "additionalProperties": false,
+      "required": ["instrument_id", "strategy_id", "position_count", "long_position_count", "short_position_count", "gross_notional_usdt", "aggregate_stop_risk_usdt", "pending_order_count", "reserved_collateral_usdt"],
+      "properties": {
+        "instrument_id": {"type": "string", "minLength": 1}, "strategy_id": {"type": "string", "minLength": 1},
+        "position_count": {"type": "integer", "minimum": 0}, "long_position_count": {"type": "integer", "minimum": 0},
+        "short_position_count": {"type": "integer", "minimum": 0}, "gross_notional_usdt": {"type": "number"},
+        "aggregate_stop_risk_usdt": {"type": "number"}, "pending_order_count": {"type": "integer", "minimum": 0},
+        "reserved_collateral_usdt": {"type": "number"}
+      }
+    },
+    "strategyExposure": {
+      "type": "object", "additionalProperties": false,
+      "required": ["strategy_id", "same_instrument_position_count", "same_instrument_gross_notional_usdt", "same_instrument_stop_risk_usdt", "same_instrument_pending_order_count", "same_instrument_reserved_collateral_usdt", "same_strategy_position_count", "same_strategy_pending_order_count", "observation_notes"],
+      "properties": {
+        "strategy_id": {"type": "string", "minLength": 1}, "same_instrument_position_count": {"type": "integer", "minimum": 0},
+        "same_instrument_gross_notional_usdt": {"type": "number"}, "same_instrument_stop_risk_usdt": {"type": "number"},
+        "same_instrument_pending_order_count": {"type": "integer", "minimum": 0}, "same_instrument_reserved_collateral_usdt": {"type": "number"},
+        "same_strategy_position_count": {"type": "integer", "minimum": 0}, "same_strategy_pending_order_count": {"type": "integer", "minimum": 0},
+        "observation_notes": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}

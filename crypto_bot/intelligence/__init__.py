@@ -28,3 +28,12 @@ __all__ += [
     "DEFAULT_STRATEGY_CANDIDATES", "SelectionStatus", "StrategyCandidate", "StrategyRequirements",
     "StrategySelectionAssessment", "StrategySelectionEngine", "SuitabilityHypothesis",
 ]
+
+from .portfolio_context import (AccountContextDiagnostics, PortfolioContextAssessment,
+                                PortfolioContextEngine, PortfolioExposureGroup,
+                                StrategyExposureObservation)
+
+__all__ += [
+    "AccountContextDiagnostics", "PortfolioContextAssessment", "PortfolioContextEngine",
+    "PortfolioExposureGroup", "StrategyExposureObservation",
+]
