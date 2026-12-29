@@ -316,7 +316,9 @@ class BinanceUsdM15mFeed:
                 return "future_timestamp"
             if not event.completed:
                 return "incomplete_candle_ignored"
-            if event.candle_close_utc > receipt_time_utc:
+            corrected_candle_close = event.candle_close_utc - timedelta(
+                milliseconds=self.clock_reference.offset_ms)
+            if corrected_candle_close > receipt_time_utc:
                 self.invalid += 1
                 self.capture.append("integrity_event", {"reason": "future_candle_close"})
                 return "future_timestamp"

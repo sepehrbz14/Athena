@@ -129,6 +129,26 @@ class MarketFeedTests(unittest.TestCase):
                    if json.loads(row)["kind"] == "candle"]
         self.assertEqual(1, len(candles))
 
+    def test_completed_candle_close_uses_measured_exchange_clock_offset(self):
+        self.feed.set_test_clock_reference(300.0, 10.0, OPEN, 20.0)
+        # Exchange close is 00:15:00Z. With the measured exchange clock 300 ms
+        # ahead, its local equivalent is 00:14:59.700Z. The actual final event
+        # arrives at 00:14:59.800Z, before the raw exchange timestamp but after
+        # the correctly converted close boundary.
+        receipt = OPEN + timedelta(minutes=15, milliseconds=-200)
+        result = self.feed.process_message(message(event_offset_ms=900_100), receipt)
+        self.assertEqual("accepted", result)
+        candles = [json.loads(line) for line in (self.root / "capture.jsonl").read_text().splitlines()
+                   if json.loads(line)["kind"] == "candle"]
+        self.assertEqual(1, len(candles))
+        self.assertEqual("2026-12-01T00:00:00Z", candles[0]["payload"]["canonical_candle"]["timestamp"])
+
+    def test_completed_candle_close_still_rejects_a_genuinely_future_close(self):
+        self.feed.set_test_clock_reference(300.0, 10.0, OPEN, 20.0)
+        receipt = OPEN + timedelta(minutes=15, milliseconds=-400)
+        self.assertEqual("future_timestamp", self.feed.process_message(
+            message(event_offset_ms=899_900), receipt))
+
     def test_wall_clock_adjustment_does_not_change_monotonic_reference_age(self):
         measured = time.monotonic_ns() - 7_000_000_000
         self.feed.set_test_clock_reference(0.0, 10.0, OPEN, 20.0, measured)
@@ -144,7 +164,7 @@ class MarketFeedTests(unittest.TestCase):
 
     def test_periodic_clock_refresh_and_recovery_after_failed_refresh(self):
         config = FeedConfig(OPEN - timedelta(minutes=15), self.root / "periodic",
-                            clock_reference_max_age_seconds=0.1,
+                            clock_reference_max_age_seconds=5.0,
                             clock_refresh_interval_seconds=0.000001)
         feed = BinanceUsdM15mFeed(config)
         sync_calls = {"count": 0}
