@@ -1,4 +1,4 @@
-# Market Data Capture & Feed Integrity v1.2 — Clock Freshness and Connection Lifecycle
+# Market Data Capture & Feed Integrity v1.2.1 — Peer Shutdown Acceptance
 
 ## Scope and pinned protocol
 
@@ -53,3 +53,9 @@ WebSocket closure accounting distinguishes a normal peer close (status 1000 or a
 Local deterministic WebSocket-server tests exercise handshake and production receive-loop behavior: completed and incomplete frames, malformed JSON, abrupt EOF, HTTP handshake rejection, normal close with and without a status code, status 1001, abnormal status 1011, invalid protocol frame causing a receive exception, duplicate delivery after reconnect, intentional shutdown while connected, and shutdown while retrying. Synthetic clock tests cover fresh/expired references, successful periodic refresh, failed refresh and recovery, and wall-clock jumps with stable monotonic age. The focused feed suite now has 18 tests; the intelligence-layer suite has 100 tests; full local standard discovery passes 378 tests on this v1.2.1 worktree using workspace-local `TEMP`, `TMP`, and `TMPDIR`.
 
 No live smoke success is claimed: the earlier public-feed attempt remains a DNS resolution failure with zero frames and zero completed candles. This work does not change capture persistence guarantees: the hash chain remains application-level tamper evidence and does not provide WORM retention or independent backup custody.
+
+## v1.2.1 acceptance record
+
+Implementation commit `6b705504facd0eef50c273bd507b325ac2608ea4` (parent `7817d927326011b482ae5f823413dd8806cf365d`) passed hosted [CI run 200](https://github.com/sepehrbz14/Athena/actions/runs/52469653980): full Python 3.13 regression on Ubuntu 24.04, Ubuntu latest, and Windows, plus synthetic Linux custody acceptance. Each full-suite job passed 378 tests. The peer-going-away test verified status 1001, no unexpected interruption or abnormal-close count, and a subsequent connection attempt without incrementing the unexpected-reconnection counter.
+
+Production Linux provisioning, independent backup custody, external/WORM audit retention, and successful live Binance connectivity remain unverified and outside this acceptance.
