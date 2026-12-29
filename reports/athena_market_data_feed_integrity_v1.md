@@ -36,7 +36,7 @@ The focused feed suite has 11 tests. It covers completed and incomplete candles,
 
 Focused feed suite: 11/11 passed locally. Complete regression used `python -m unittest discover -s tests -v` with `TEMP`, `TMP`, and `TMPDIR` set to the workspace-local `athena-feed-ci-temp` directory (outside the checkout and on the same volume); 371/371 passed. With the managed runner's default redirected temporary path, unrelated Windows custody and atomic-replacement tests failed; workspace-local temp configuration resolved those environment errors.
 
-Hosted workflow run 195 (`52420804628`) for commit `0f22c779feca3d89e9cb3861c10e9a8df7c5ea9b`: Ubuntu latest full suite, Windows full suite, and synthetic Linux custody acceptance passed. Ubuntu 24.04 full suite remained in the checkout step at 01:06:39Z, so this run did not yet provide a complete matrix. A fresh workflow run is required for final Ubuntu 24.04 evidence.
+Hosted workflow run 196 ([`52422461503`](https://github.com/sepehrbz14/Athena/actions/runs/52422461503)) for commit `7fad3083803224d22a85b05d32376843af2d8dd7` passed all jobs: 371 tests on Ubuntu 24.04, Ubuntu latest, and Windows Python 3.13, plus the synthetic Linux custody acceptance. The preceding run 195 (`52420804628`) passed Ubuntu latest, Windows, and synthetic custody; its Ubuntu 24.04 full-suite job stalled in checkout. Run 196 supplies the complete matrix.
 
 ## Live public-feed smoke test
 
