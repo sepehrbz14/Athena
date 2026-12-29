@@ -43,9 +43,12 @@ def main() -> None:
     parser.add_argument("--duration-seconds", type=int, default=3600)
     parser.add_argument("--clock-refresh-seconds", type=float, default=60.0)
     parser.add_argument("--clock-max-age-seconds", type=float, default=120.0)
+    parser.add_argument("--retry-grace-seconds", type=int, default=300)
     args = parser.parse_args()
     if args.duration_seconds < 3600:
         parser.error("acceptance duration must be at least 3600 seconds")
+    if args.retry_grace_seconds <= 0:
+        parser.error("retry grace must be positive")
 
     started_utc = datetime.now(UTC)
     started_monotonic = time.monotonic()
@@ -61,6 +64,36 @@ def main() -> None:
     original_process_message = feed.process_message
     event_delays: list[float] = []
     clock_samples: list[dict[str, object]] = []
+    connection_state: dict[str, object] = {
+        "current_started_monotonic": None,
+        "last_disconnected_monotonic": None,
+        "intervals": [],
+    }
+
+    original_connection_changed = feed.connection_changed
+
+    def instrumented_connection_changed(connected: bool, at_utc: datetime, *, unexpected: bool = False) -> None:
+        now_monotonic = time.monotonic()
+        intervals = connection_state["intervals"]
+        if connected:
+            connection_state["current_started_monotonic"] = now_monotonic
+            connection_state["last_disconnected_monotonic"] = None
+            intervals.append({"connected_at_utc": at_utc.isoformat().replace("+00:00", "Z"),
+                              "disconnected_at_utc": None,
+                              "continuous_connected_seconds": None})
+        else:
+            started = connection_state["current_started_monotonic"]
+            if started is not None:
+                duration = max(0.0, now_monotonic - started)
+                connection_state["current_started_monotonic"] = None
+                connection_state["last_disconnected_monotonic"] = now_monotonic
+                intervals[-1]["disconnected_at_utc"] = at_utc.isoformat().replace("+00:00", "Z")
+                intervals[-1]["continuous_connected_seconds"] = duration
+            elif connection_state["last_disconnected_monotonic"] is None:
+                connection_state["last_disconnected_monotonic"] = now_monotonic
+        original_connection_changed(connected, at_utc, unexpected=unexpected)
+
+    feed.connection_changed = instrumented_connection_changed
 
     def instrumented_process_message(message: dict, receipt_time_utc: datetime) -> str:
         result = original_process_message(message, receipt_time_utc)
@@ -84,7 +117,13 @@ def main() -> None:
         return reference
 
     def stop() -> bool:
-        return time.monotonic() - started_monotonic >= args.duration_seconds
+        now_monotonic = time.monotonic()
+        connected_started = connection_state["current_started_monotonic"]
+        if connected_started is not None:
+            return now_monotonic - connected_started >= args.duration_seconds
+        last_disconnected = connection_state["last_disconnected_monotonic"]
+        retry_started = started_monotonic if last_disconnected is None else last_disconnected
+        return now_monotonic - retry_started >= args.retry_grace_seconds
 
     try:
         feed.run_public(stop, clock_sync=measured_clock_sync)
@@ -92,6 +131,14 @@ def main() -> None:
         feed.connection_changed(False, datetime.now(UTC))
     ended_utc = datetime.now(UTC)
     elapsed_seconds = time.monotonic() - started_monotonic
+    intervals = connection_state["intervals"]
+    continuous_connection_seconds = (intervals[-1]["continuous_connected_seconds"]
+                                     if intervals else 0.0)
+    if connection_state["current_started_monotonic"] is not None:
+        continuous_connection_seconds = (time.monotonic()
+                                         - connection_state["current_started_monotonic"])
+    total_connected_seconds = sum(
+        interval["continuous_connected_seconds"] or 0.0 for interval in intervals)
 
     capture = AppendOnlyCapture(output_root)
     capture.verify()
@@ -112,7 +159,10 @@ def main() -> None:
         "ended_at_utc": ended_utc.isoformat().replace("+00:00", "Z"),
         "elapsed_seconds_monotonic": elapsed_seconds,
         "requested_duration_seconds": args.duration_seconds,
-        "complete_duration_observed": elapsed_seconds >= args.duration_seconds,
+        "connection_intervals": intervals,
+        "total_connected_seconds_monotonic": total_connected_seconds,
+        "continuous_connection_seconds_monotonic": continuous_connection_seconds,
+        "complete_duration_observed": continuous_connection_seconds >= args.duration_seconds,
         "received_event_records": len(raw_rows),
         "finalized_candles": len(candle_rows),
         "duplicate_integrity_events": sum(
@@ -155,6 +205,8 @@ def main() -> None:
     summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True, allow_nan=False) + "\n",
                             encoding="utf-8")
     print(json.dumps(summary, indent=2, sort_keys=True, allow_nan=False))
+    if not summary["complete_duration_observed"]:
+        raise SystemExit("no uninterrupted connected interval met the requested duration")
 
 
 if __name__ == "__main__":
