@@ -22,7 +22,7 @@ The tests create a synthetic capture with three records, one canonical candle, a
 
 These are real filesystem operations and restore into a new temporary directory, but both source and destination are in the same temporary managed environment. They demonstrate integrity and recovery logic only, not independent administration or a production disaster-recovery test.
 
-The focused backup suite passes 5/5 tests. The complete local standard suite passes 383/383 tests using workspace-local `TEMP`, `TMP`, and `TMPDIR` outside the checkout. Hosted CI is required for the published commit; passing local and synthetic tests does not resolve the independent-custody NO-GO.
+The focused backup suite passes 5/5 tests. The complete local standard suite passes 383/383 tests using workspace-local `TEMP`, `TMP`, and `TMPDIR` outside the checkout. Hosted [CI run 202](https://github.com/sepehrbz14/Athena/actions/runs/52473069612) for implementation commit `1609b5836552fb71c9572dca573d6b178a700616` passed all four jobs: 383 tests on Ubuntu 24.04, Ubuntu latest, and Windows Python 3.13, plus synthetic Linux custody acceptance. Passing local and synthetic tests do not resolve the independent-custody NO-GO.
 
 ## Destination and failure-domain assessment
 
