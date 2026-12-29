@@ -68,6 +68,8 @@ The primary capture contains 5,956 chained records. `AppendOnlyCapture.verify()`
 
 Evidence files and checksums are in [`evidence/`](athena_feed_live_connectivity_acceptance/evidence/). The primary run is in `accepted_monitoring_a9b6b08/`; the first failed preflight and a near-threshold run are retained separately and explicitly labeled. `SHA256SUMS` covers the copied capture, checkpoint, summaries, README, and evidence manifest.
 
+The `.gitattributes` rule marks this evidence directory `-text` so Windows checkout settings cannot rewrite the captured LF bytes and invalidate the recorded file hashes.
+
 To independently verify a copied capture from the repository root:
 
 ```powershell

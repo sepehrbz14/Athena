@@ -32,3 +32,4 @@ schemas/athena_data_custody_authorization.v1.schema.json text eol=lf
 schemas/athena_data_custody_policy.v1.schema.json text eol=lf
 schemas/athena_data_custody_trust_store.v1.schema.json text eol=lf
 reports/athena_data_custody_policy.template.json text eol=lf
+reports/athena_feed_live_connectivity_acceptance/evidence/** -text
