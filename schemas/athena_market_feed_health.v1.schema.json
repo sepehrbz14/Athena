@@ -12,7 +12,7 @@
     "missing_interval_count", "duplicate_count", "invalid_event_count",
     "out_of_order_count", "connection_attempt_count", "successful_reconnection_count",
     "failed_connection_attempt_count", "failed_handshake_count", "connection_interruption_count",
-    "reconnection_failure_count", "normal_peer_close_count", "intentional_shutdown_count",
+    "reconnection_failure_count", "normal_peer_close_count", "peer_going_away_count", "intentional_shutdown_count",
     "unexpected_transport_eof_count", "abnormal_close_count", "receive_exception_count",
     "last_connection_close_classification", "last_connection_close_code",
     "persistence_status", "recorded_at_utc"
@@ -41,11 +41,12 @@
     "connection_interruption_count": {"type": "integer", "minimum": 0},
     "reconnection_failure_count": {"type": "integer", "minimum": 0},
     "normal_peer_close_count": {"type": "integer", "minimum": 0},
+    "peer_going_away_count": {"type": "integer", "minimum": 0},
     "intentional_shutdown_count": {"type": "integer", "minimum": 0},
     "unexpected_transport_eof_count": {"type": "integer", "minimum": 0},
     "abnormal_close_count": {"type": "integer", "minimum": 0},
     "receive_exception_count": {"type": "integer", "minimum": 0},
-    "last_connection_close_classification": {"type": ["string", "null"], "enum": ["normal_peer_close", "intentional_shutdown", "unexpected_transport_eof", "abnormal_close", "receive_exception", "failed_handshake", "clock_sync_failure", null]},
+    "last_connection_close_classification": {"type": ["string", "null"], "enum": ["normal_peer_close", "peer_going_away", "intentional_shutdown", "unexpected_transport_eof", "abnormal_close", "receive_exception", "failed_handshake", "clock_sync_failure", null]},
     "last_connection_close_code": {"type": ["integer", "null"], "minimum": 0, "maximum": 65535},
     "persistence_status": {"enum": ["healthy", "failed"]},
     "recorded_at_utc": {"type": "string", "format": "date-time", "pattern": "Z$"}

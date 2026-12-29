@@ -230,6 +230,7 @@ class FeedHealthAssessment:
     connection_interruption_count: int
     reconnection_failure_count: int
     normal_peer_close_count: int
+    peer_going_away_count: int
     intentional_shutdown_count: int
     unexpected_transport_eof_count: int
     abnormal_close_count: int
@@ -269,7 +270,8 @@ class BinanceUsdM15mFeed:
         self.connection_attempts = self.successful_reconnections = self.failed_connection_attempts = 0
         self.failed_handshakes = 0
         self.interruptions = self.reconnect_failures = 0
-        self.normal_peer_closes = self.intentional_shutdowns = self.unexpected_transport_eofs = 0
+        self.normal_peer_closes = self.peer_going_aways = 0
+        self.intentional_shutdowns = self.unexpected_transport_eofs = 0
         self.abnormal_closes = self.receive_exceptions = 0
         self.last_close_classification: str | None = None
         self.last_close_code: int | None = None
@@ -492,7 +494,8 @@ class BinanceUsdM15mFeed:
             reference_age, self.clock_sync_status, self.clock_sync_failures,
             self.missing, self.duplicates, self.invalid, self.out_of_order, self.connection_attempts,
             self.successful_reconnections, self.failed_connection_attempts, self.failed_handshakes,
-            self.interruptions, self.reconnect_failures, self.normal_peer_closes, self.intentional_shutdowns,
+            self.interruptions, self.reconnect_failures, self.normal_peer_closes, self.peer_going_aways,
+            self.intentional_shutdowns,
             self.unexpected_transport_eofs, self.abnormal_closes, self.receive_exceptions,
             self.last_close_classification, self.last_close_code, self.persistence_status, _ts(now_utc))
 
@@ -566,6 +569,9 @@ class BinanceUsdM15mFeed:
                         if close_code in (None, 1000):
                             self.normal_peer_closes += 1
                             self.last_close_classification = "normal_peer_close"
+                        elif close_code == 1001:
+                            self.peer_going_aways += 1
+                            self.last_close_classification = "peer_going_away"
                         else:
                             self.abnormal_closes += 1
                             self.last_close_classification = "abnormal_close"

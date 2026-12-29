@@ -402,6 +402,61 @@ class MarketFeedTests(unittest.TestCase):
         self.assertEqual(0, health.connection_interruption_count)
         self.assertEqual(0, health.successful_reconnection_count)
 
+    def test_peer_going_away_is_orderly_and_feed_reconnects_without_interruption(self):
+        import websocket
+
+        connections = {"count": 0}
+
+        class Handler(socketserver.BaseRequestHandler):
+            def handle(self):
+                request = b""
+                while b"\r\n\r\n" not in request:
+                    request += self.request.recv(4096)
+                key = next(line.split(b":", 1)[1].strip() for line in request.split(b"\r\n")
+                           if line.lower().startswith(b"sec-websocket-key:"))
+                accept = base64.b64encode(hashlib.sha1(
+                    key + b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest())
+                self.request.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n"
+                                     b"Connection: Upgrade\r\nSec-WebSocket-Accept: " + accept + b"\r\n\r\n")
+                connections["count"] += 1
+                close_frame = b"\x88\x02\x03\xe9" if connections["count"] == 1 else b"\x88\x02\x03\xe8"
+                self.request.sendall(close_frame)
+
+        class Server(socketserver.ThreadingTCPServer):
+            allow_reuse_address = True
+            daemon_threads = True
+
+        server = Server(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 2)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        feed = BinanceUsdM15mFeed(FeedConfig(OPEN - timedelta(minutes=15), self.root / "peer-going-away"))
+        feed.set_test_clock_reference(0.0, 10.0, OPEN, 20.0)
+        classifications_before_reconnect = []
+
+        def socket_factory(url, timeout):
+            if connections["count"] == 1:
+                classifications_before_reconnect.append(feed.last_close_classification)
+            return websocket.create_connection(url, timeout=2)
+
+        with patch("time.sleep", return_value=None):
+            feed.run_public(lambda: feed.normal_peer_closes == 1,
+                            stream_url=f"ws://127.0.0.1:{server.server_address[1]}/feed",
+                            clock_sync=lambda: feed.clock_reference,
+                            socket_factory=socket_factory)
+        health = feed.health(OPEN)
+        self.assertEqual(["peer_going_away"], classifications_before_reconnect)
+        self.assertEqual(2, connections["count"])
+        self.assertEqual(2, health.connection_attempt_count)
+        self.assertEqual(1, health.peer_going_away_count)
+        self.assertEqual(1, health.normal_peer_close_count)
+        self.assertEqual(0, health.abnormal_close_count)
+        self.assertEqual(0, health.connection_interruption_count)
+        self.assertEqual(0, health.successful_reconnection_count)
+
     def test_corruption_and_partial_tail_fail_closed(self):
         self.feed.process_message(message(), OPEN + timedelta(minutes=15, seconds=2))
         path = self.root / "capture.jsonl"
