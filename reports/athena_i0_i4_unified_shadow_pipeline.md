@@ -18,6 +18,6 @@ Matched, missing snapshot provenance, and unavailable config-object states remai
 
 Synthetic integration tests cover full provenance chaining, determinism and changed constituent identity, component failure, missing and stale I0 propagation, all risk-config states, invalid context/configuration, same-object PortfolioSnapshot propagation, offline local schema validation, and permanent abstention. The nested schema references resolve only from repository files. The focused pipeline suite has 8 tests; all 100 intelligence-layer tests and 360 full regression tests pass locally.
 
-Verification on this branch: 7 focused pipeline tests and 359 tests in the complete local suite passed. Hosted CI must verify this exact commit before the delivery is considered complete.
+I0–I4 verification: 8 focused pipeline tests, 100 intelligence-layer tests, and 360 full regression tests passed locally. Hosted CI run 193 passed Ubuntu 24.04, Ubuntu latest, Windows, and synthetic Linux custody acceptance. This verifies engineering contracts only, not predictive qualification or governance authorization.
 
 No historical datasets, reserved validation data, evaluations, trading systems, or external services are used by these tests.
