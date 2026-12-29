@@ -1,0 +1,51 @@
+{
+  "capture_chain_verified": true,
+  "capture_record_count": 919,
+  "capture_sha256": "9802f3ded3d4bd284d05590d14d46be3ed60335d2a17e38f2e02a89b946509cd",
+  "capture_terminal_hash": "6396df183486da7bec66bcd7a24524b71e6a5adef4df4f3ec5ad9f7f8455c19e",
+  "checkpoint_sha256": "899fc8e6f095bbef54b951a762a73b3041c39a54e25ef83fcb56f421aa163686",
+  "credentials_used": false,
+  "future_candle_close_rejections": 1,
+  "last_connection_record_utc": "2026-12-29T19:39:04.061002Z",
+  "persisted_candles": 0,
+  "public_stream_url": "wss://fstream.binance.com/market/ws/btcusdt@kline_15m",
+  "raw_completed_frames": 1,
+  "raw_event_records": 916,
+  "reason": "final candle was rejected because raw exchange candle close was compared to local receipt without converting by measured exchange clock offset",
+  "rejected_completed_message": {
+    "E": 1798573500055,
+    "e": "kline",
+    "k": {
+      "B": "0",
+      "L": 8605222949,
+      "Q": "25188901.29180",
+      "T": 1798573499999,
+      "V": "527.091",
+      "c": "47750.00",
+      "f": 8605194076,
+      "h": "47843.60",
+      "i": "15m",
+      "l": "47742.00",
+      "n": 28872,
+      "o": "47785.30",
+      "q": "52493043.29430",
+      "s": "BTCUSDT",
+      "t": 1798572600000,
+      "v": "1098.438",
+      "x": true
+    },
+    "s": "BTCUSDT"
+  },
+  "rejection_record": {
+    "kind": "integrity_event",
+    "payload": {
+      "reason": "future_candle_close"
+    },
+    "previous_hash": "9e03e25f5f5c4e296cda510ff221bc34afc9902e80890dc1ce3a6adf53667510",
+    "record_hash": "bd831d6bdc06d02ba894335bdca9dbedd6ca52b88e39d6ce3877ebc232706d11",
+    "sequence": 738
+  },
+  "source_commit": "bc2366b07b288cb2aada399412d881ae200de4cb",
+  "started_at_utc": "2026-12-29T19:39:01.204410Z",
+  "status": "failed_preflight_preserved"
+}

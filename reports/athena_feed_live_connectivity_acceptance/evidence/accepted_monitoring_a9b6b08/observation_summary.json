@@ -1,0 +1,510 @@
+{
+  "canonical_candle_timestamps_in_order": true,
+  "capture_chain_verified": true,
+  "capture_record_count": 5956,
+  "capture_sha256": "faf581238bc841a1d8cfc8ea3a18199107d540dff358ceb5d483afad63830a9a",
+  "capture_terminal_hash": "b48bc387b9ccdb1a3e01ec99b91cc0f87ecf76e55dbe0967427efe70169fac83",
+  "checkpoint_sha256": "f428e24a22da8c7a7182a1983084233f0f22670cc3732eeef3c55da9abdb08d1",
+  "clock_reference_uncertainty_ms_max": 990.6825,
+  "clock_sync_failure_count": 2,
+  "clock_sync_samples": [
+    {
+      "measured_at_utc": "2026-12-29T22:24:31.672928Z",
+      "offset_ms": 1048.427,
+      "round_trip_ms": 1148.7045,
+      "uncertainty_ms": 574.3555
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:25:33.699578Z",
+      "offset_ms": 1449.105,
+      "round_trip_ms": 1981.3602,
+      "uncertainty_ms": 990.6825
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:26:35.538470Z",
+      "offset_ms": 1005.463,
+      "round_trip_ms": 1105.8624,
+      "uncertainty_ms": 552.933
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:27:37.400067Z",
+      "offset_ms": 634.34,
+      "round_trip_ms": 1848.8113,
+      "uncertainty_ms": 924.4075
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:28:38.984273Z",
+      "offset_ms": 1024.9779999999998,
+      "round_trip_ms": 1116.4962,
+      "uncertainty_ms": 558.2510000000001
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:29:40.200059Z",
+      "offset_ms": 1027.49,
+      "round_trip_ms": 1097.0932,
+      "uncertainty_ms": 548.549
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:30:41.479833Z",
+      "offset_ms": 1047.28,
+      "round_trip_ms": 1132.222,
+      "uncertainty_ms": 566.1135
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:31:43.068763Z",
+      "offset_ms": 1020.376,
+      "round_trip_ms": 1076.2725,
+      "uncertainty_ms": 538.1384999999999
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:32:45.129750Z",
+      "offset_ms": 1010.3249999999999,
+      "round_trip_ms": 1078.1459,
+      "uncertainty_ms": 539.0755
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:33:46.266694Z",
+      "offset_ms": 1019.593,
+      "round_trip_ms": 1070.5702,
+      "uncertainty_ms": 535.2875
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:34:47.762458Z",
+      "offset_ms": 930.543,
+      "round_trip_ms": 1265.9979,
+      "uncertainty_ms": 633.0010000000001
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:35:48.875205Z",
+      "offset_ms": 1012.972,
+      "round_trip_ms": 1056.3515,
+      "uncertainty_ms": 528.1775
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:37:01.359953Z",
+      "offset_ms": 931.452,
+      "round_trip_ms": 902.8028,
+      "uncertainty_ms": 451.4055
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:38:02.512912Z",
+      "offset_ms": 1025.3220000000001,
+      "round_trip_ms": 1072.4637,
+      "uncertainty_ms": 536.234
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:39:03.756890Z",
+      "offset_ms": 1018.905,
+      "round_trip_ms": 1055.5864,
+      "uncertainty_ms": 527.7955
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:40:05.021608Z",
+      "offset_ms": 1027.011,
+      "round_trip_ms": 1069.2332,
+      "uncertainty_ms": 534.6185
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:41:06.153706Z",
+      "offset_ms": 1015.714,
+      "round_trip_ms": 1060.8363,
+      "uncertainty_ms": 530.42
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:42:07.480529Z",
+      "offset_ms": 1051.364,
+      "round_trip_ms": 1153.7822,
+      "uncertainty_ms": 576.8934999999999
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:43:08.878350Z",
+      "offset_ms": 1024.292,
+      "round_trip_ms": 1063.2799,
+      "uncertainty_ms": 531.6419999999999
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:44:10.899307Z",
+      "offset_ms": 1055.582,
+      "round_trip_ms": 1137.7736,
+      "uncertainty_ms": 568.8895
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:45:12.458132Z",
+      "offset_ms": 1040.395,
+      "round_trip_ms": 1085.0502,
+      "uncertainty_ms": 542.5275
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:46:13.587922Z",
+      "offset_ms": 1041.051,
+      "round_trip_ms": 1087.9421,
+      "uncertainty_ms": 543.9730000000001
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:47:14.743978Z",
+      "offset_ms": 1048.982,
+      "round_trip_ms": 1097.9166,
+      "uncertainty_ms": 548.96
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:48:16.115744Z",
+      "offset_ms": 1036.675,
+      "round_trip_ms": 1070.8344,
+      "uncertainty_ms": 535.4195000000001
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:49:17.971633Z",
+      "offset_ms": 1187.586,
+      "round_trip_ms": 1372.4341,
+      "uncertainty_ms": 686.219
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:50:19.421674Z",
+      "offset_ms": 1196.2710000000002,
+      "round_trip_ms": 1389.884,
+      "uncertainty_ms": 694.945
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:51:20.858605Z",
+      "offset_ms": 1033.216,
+      "round_trip_ms": 1059.6371,
+      "uncertainty_ms": 529.821
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:52:22.228378Z",
+      "offset_ms": 1032.071,
+      "round_trip_ms": 1054.8929,
+      "uncertainty_ms": 527.4485
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:53:25.715299Z",
+      "offset_ms": 646.298,
+      "round_trip_ms": 1851.1902,
+      "uncertainty_ms": 925.5975
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:54:27.432054Z",
+      "offset_ms": 1059.689,
+      "round_trip_ms": 1105.4813,
+      "uncertainty_ms": 552.7429999999999
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:55:29.833239Z",
+      "offset_ms": 721.228,
+      "round_trip_ms": 1738.9289,
+      "uncertainty_ms": 869.467
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:56:31.505721Z",
+      "offset_ms": 1038.624,
+      "round_trip_ms": 1056.6861,
+      "uncertainty_ms": 528.3449999999999
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:57:34.735658Z",
+      "offset_ms": 1045.165,
+      "round_trip_ms": 1071.6408,
+      "uncertainty_ms": 535.8225
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:58:36.163679Z",
+      "offset_ms": 1058.1480000000001,
+      "round_trip_ms": 1095.6517,
+      "uncertainty_ms": 547.8275
+    },
+    {
+      "measured_at_utc": "2026-12-29T22:59:37.785496Z",
+      "offset_ms": 1041.179,
+      "round_trip_ms": 1081.345,
+      "uncertainty_ms": 540.6750000000001
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:00:39.190494Z",
+      "offset_ms": 1070.675,
+      "round_trip_ms": 1112.333,
+      "uncertainty_ms": 556.1685
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:01:40.841230Z",
+      "offset_ms": 1075.142,
+      "round_trip_ms": 1120.7403,
+      "uncertainty_ms": 560.372
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:02:42.080380Z",
+      "offset_ms": 1040.877,
+      "round_trip_ms": 1050.5089,
+      "uncertainty_ms": 525.2575
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:03:43.424810Z",
+      "offset_ms": 1051.5520000000001,
+      "round_trip_ms": 1070.7196,
+      "uncertainty_ms": 535.362
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:04:44.681955Z",
+      "offset_ms": 1059.595,
+      "round_trip_ms": 1101.0949,
+      "uncertainty_ms": 550.55
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:05:47.307631Z",
+      "offset_ms": 1066.775,
+      "round_trip_ms": 1096.8087,
+      "uncertainty_ms": 548.406
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:06:50.385401Z",
+      "offset_ms": 1046.878,
+      "round_trip_ms": 1054.5542,
+      "uncertainty_ms": 527.2785
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:07:51.546854Z",
+      "offset_ms": 1055.1390000000001,
+      "round_trip_ms": 1071.9824,
+      "uncertainty_ms": 535.9935
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:08:55.164407Z",
+      "offset_ms": 1054.242,
+      "round_trip_ms": 1071.2948,
+      "uncertainty_ms": 535.6495
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:09:56.457468Z",
+      "offset_ms": 1078.238,
+      "round_trip_ms": 1135.4059,
+      "uncertainty_ms": 567.706
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:10:58.019116Z",
+      "offset_ms": 1067.758,
+      "round_trip_ms": 1091.7443,
+      "uncertainty_ms": 545.874
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:11:59.870166Z",
+      "offset_ms": 1093.03,
+      "round_trip_ms": 1134.3866,
+      "uncertainty_ms": 567.196
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:13:01.207693Z",
+      "offset_ms": 1082.4940000000001,
+      "round_trip_ms": 1112.3701,
+      "uncertainty_ms": 556.187
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:14:02.448819Z",
+      "offset_ms": 1075.7,
+      "round_trip_ms": 1109.0321,
+      "uncertainty_ms": 554.5185
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:15:04.811765Z",
+      "offset_ms": 1064.824,
+      "round_trip_ms": 1091.1735,
+      "uncertainty_ms": 545.5889999999999
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:16:07.177526Z",
+      "offset_ms": 1078.1080000000002,
+      "round_trip_ms": 1097.2647,
+      "uncertainty_ms": 548.6339999999999
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:17:08.449448Z",
+      "offset_ms": 1068.983,
+      "round_trip_ms": 1134.8595,
+      "uncertainty_ms": 567.4315
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:18:09.965071Z",
+      "offset_ms": 1064.26,
+      "round_trip_ms": 1062.6596,
+      "uncertainty_ms": 531.3315
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:19:11.724137Z",
+      "offset_ms": 1061.42,
+      "round_trip_ms": 1085.1086,
+      "uncertainty_ms": 542.5565
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:20:13.648222Z",
+      "offset_ms": 1072.961,
+      "round_trip_ms": 1094.3615,
+      "uncertainty_ms": 547.183
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:21:14.877968Z",
+      "offset_ms": 1066.788,
+      "round_trip_ms": 1061.5078,
+      "uncertainty_ms": 530.756
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:22:16.429977Z",
+      "offset_ms": 1086.33,
+      "round_trip_ms": 1100.6102,
+      "uncertainty_ms": 550.307
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:23:18.324779Z",
+      "offset_ms": 1065.531,
+      "round_trip_ms": 1090.6157,
+      "uncertainty_ms": 545.31
+    },
+    {
+      "measured_at_utc": "2026-12-29T23:24:19.833462Z",
+      "offset_ms": 1105.435,
+      "round_trip_ms": 1129.7907,
+      "uncertainty_ms": 564.8975
+    }
+  ],
+  "complete_duration_observed": true,
+  "connection_intervals": [
+    {
+      "connected_at_utc": "2026-12-29T22:24:33.098208Z",
+      "continuous_connected_seconds": 739.8423175999997,
+      "disconnected_at_utc": "2026-12-29T22:36:52.940525Z"
+    },
+    {
+      "connected_at_utc": "2026-12-29T22:37:02.775005Z",
+      "continuous_connected_seconds": 2851.6165563999966,
+      "disconnected_at_utc": "2026-12-29T23:24:34.391561Z"
+    }
+  ],
+  "connection_records": [
+    {
+      "kind": "connection",
+      "payload": {
+        "at_utc": "2026-12-29T22:24:33.098208Z",
+        "connected": true,
+        "unexpected": false
+      },
+      "previous_hash": "e8a797ea926bc1b503d96d4dd40c7ad434c2c3bd10b24d86bf390469dc14337e",
+      "record_hash": "0393911f78f6264f349c185118ddbeef6bb85265cb2a669ac031c0076bfcd5d5",
+      "sequence": 2
+    },
+    {
+      "kind": "connection",
+      "payload": {
+        "at_utc": "2026-12-29T22:36:52.940525Z",
+        "connected": false,
+        "unexpected": true
+      },
+      "previous_hash": "0084d97c41dec83815a816315f2f000192d5b9d5ea3e7156249b7a1d74e01038",
+      "record_hash": "4c29d309832f83dafcbe4ff819cb5abfcd41fb4e826629a216e7b84a5f292d62",
+      "sequence": 1476
+    },
+    {
+      "kind": "connection",
+      "payload": {
+        "at_utc": "2026-12-29T22:36:58.403996Z",
+        "connected": false,
+        "unexpected": false
+      },
+      "previous_hash": "01fa369d699b826816547d62c851960cef60723b05fb768cae33a3d2ba3c9775",
+      "record_hash": "b6a702b4481cd964c32d61c9fc06d5ebced43f41fe11dc2a46067f18dca9eec8",
+      "sequence": 1478
+    },
+    {
+      "kind": "connection",
+      "payload": {
+        "at_utc": "2026-12-29T22:37:02.775005Z",
+        "connected": true,
+        "unexpected": false
+      },
+      "previous_hash": "b6a702b4481cd964c32d61c9fc06d5ebced43f41fe11dc2a46067f18dca9eec8",
+      "record_hash": "6cc0e734fba57946ea5c5e74eaf3ae19037571714f2d2c85828ab6edd36e4fec",
+      "sequence": 1479
+    },
+    {
+      "kind": "connection",
+      "payload": {
+        "at_utc": "2026-12-29T23:24:34.391561Z",
+        "connected": false,
+        "unexpected": false
+      },
+      "previous_hash": "651d6e64308645513a698d4299dbc2e8756009324d17e684f383bc7f4751aa66",
+      "record_hash": "b48bc387b9ccdb1a3e01ec99b91cc0f87ecf76e55dbe0967427efe70169fac83",
+      "sequence": 5956
+    }
+  ],
+  "credentials_used": false,
+  "duplicate_integrity_events": 0,
+  "duration_basis": "monotonic_observation_window_since_first_successful_connection_including_reconnect_gaps",
+  "elapsed_seconds_monotonic": 3604.052687900001,
+  "ended_at_utc": "2026-12-29T23:24:34.497327Z",
+  "event_to_receipt_latency_ms": {
+    "count": 5944,
+    "max": 6513.7029999999995,
+    "median": 542.9069999999999,
+    "min": 135.209,
+    "p95": 781.5702999999972
+  },
+  "finalized_candles": 4,
+  "first_finalized_candle_open_utc": "2026-12-29T22:15:00Z",
+  "health": {
+    "abnormal_close_count": 0,
+    "clock_offset_uncertainty_ms": 564.8975,
+    "clock_reference_age_seconds": 15.0160331,
+    "clock_reference_round_trip_ms": 1129.7907,
+    "clock_sync_failure_count": 2,
+    "clock_sync_status": "synchronized",
+    "connected": false,
+    "connection_attempt_count": 3,
+    "connection_interruption_count": 1,
+    "duplicate_count": 0,
+    "event_to_receipt_delay_ms": 567.324,
+    "exchange_clock_offset_ms": 1105.435,
+    "failed_connection_attempt_count": 1,
+    "failed_handshake_count": 0,
+    "intentional_shutdown_count": 1,
+    "invalid_event_count": 0,
+    "last_completed_candle_open_utc": "2026-12-29T23:00:00Z",
+    "last_connection_close_classification": "intentional_shutdown",
+    "last_connection_close_code": null,
+    "last_received_event_utc": "2026-12-29T23:24:33.891889Z",
+    "missing_interval_count": 0,
+    "normal_peer_close_count": 0,
+    "out_of_order_count": 0,
+    "peer_going_away_count": 0,
+    "persistence_status": "healthy",
+    "receive_exception_count": 0,
+    "reconnection_failure_count": 1,
+    "recorded_at_utc": "2026-12-29T23:24:34.497327Z",
+    "schema_version": "athena.market_feed_health.v1",
+    "state": "unavailable",
+    "successful_reconnection_count": 1,
+    "unexpected_transport_eof_count": 0
+  },
+  "instrument": "BTCUSDT",
+  "interval": "15m",
+  "invalid_integrity_events": [
+    {
+      "error_type": "ValueError",
+      "reason": "clock_sync_failed"
+    },
+    {
+      "error_type": "ValueError",
+      "reason": "clock_sync_failed"
+    }
+  ],
+  "last_connection_segment_seconds_monotonic": 2851.6165563999966,
+  "last_finalized_candle_open_utc": "2026-12-29T23:00:00Z",
+  "longest_connection_segment_seconds_monotonic": 2851.6165563999966,
+  "missing_interval_events": [],
+  "observation_window_seconds_monotonic": 3601.399126600001,
+  "out_of_order_events": 0,
+  "public_stream_url": "wss://fstream.binance.com/market/ws/btcusdt@kline_15m",
+  "received_event_records": 5944,
+  "requested_duration_seconds": 3600,
+  "schema_version": "athena.live_feed_observation.v1",
+  "source_commit": "a9b6b08a42707d0983637ea0d78eec851cc134fd",
+  "started_at_utc": "2026-12-29T22:24:30.444636Z",
+  "total_connected_seconds_monotonic": 3591.4588739999963,
+  "venue": "BINANCE_USDM"
+}

@@ -1,0 +1,79 @@
+{
+  "artifacts": [
+    {
+      "path": "accepted_monitoring_a9b6b08/capture.jsonl",
+      "sha256": "faf581238bc841a1d8cfc8ea3a18199107d540dff358ceb5d483afad63830a9a",
+      "size_bytes": 3405110
+    },
+    {
+      "path": "accepted_monitoring_a9b6b08/checkpoint.json",
+      "sha256": "f428e24a22da8c7a7182a1983084233f0f22670cc3732eeef3c55da9abdb08d1",
+      "size_bytes": 127
+    },
+    {
+      "path": "accepted_monitoring_a9b6b08/observation_summary.json",
+      "sha256": "999ce459e7f41aec6bd824b96e7c839f73dbb552a69dccaae00230ab0fcda34f",
+      "size_bytes": 16065
+    },
+    {
+      "path": "near_threshold_8847f63/capture.jsonl",
+      "sha256": "7fca74b4a13c8f29a4097bdc0e42cbd6ace04b4b58eade582812f1fa05ca6fa7",
+      "size_bytes": 3645229
+    },
+    {
+      "path": "near_threshold_8847f63/checkpoint.json",
+      "sha256": "a8fede5c35537a9638ea531dd9814161f7b62e13ed8e071ec9c5b128967a6b09",
+      "size_bytes": 127
+    },
+    {
+      "path": "near_threshold_8847f63/observation_summary.json",
+      "sha256": "fbf91bd2afeb1614919058c279ca3caa23e9121cf2401ac5061684c5d70f9a83",
+      "size_bytes": 13987
+    },
+    {
+      "path": "preflight_clock_boundary_failure/capture.jsonl",
+      "sha256": "9802f3ded3d4bd284d05590d14d46be3ed60335d2a17e38f2e02a89b946509cd",
+      "size_bytes": 524197
+    },
+    {
+      "path": "preflight_clock_boundary_failure/checkpoint.json",
+      "sha256": "899fc8e6f095bbef54b951a762a73b3041c39a54e25ef83fcb56f421aa163686",
+      "size_bytes": 126
+    },
+    {
+      "path": "preflight_clock_boundary_failure/preflight_summary.json",
+      "sha256": "497718eaea4be1bd8e847dded021411ef1af64c0d169241eaf2772df9d7fcab1",
+      "size_bytes": 1820
+    },
+    {
+      "path": "README.md",
+      "sha256": "bf015e706d3d7e587a9f4660c50ce81173fa918e6ffb6faf2d98f8630002d8f8",
+      "size_bytes": 1457
+    }
+  ],
+  "preflight_status": "failed_preflight_preserved",
+  "primary_run": {
+    "capture_chain_verified": true,
+    "capture_terminal_hash": "b48bc387b9ccdb1a3e01ec99b91cc0f87ecf76e55dbe0967427efe70169fac83",
+    "connection_intervals": [
+      {
+        "connected_at_utc": "2026-12-29T22:24:33.098208Z",
+        "continuous_connected_seconds": 739.8423175999997,
+        "disconnected_at_utc": "2026-12-29T22:36:52.940525Z"
+      },
+      {
+        "connected_at_utc": "2026-12-29T22:37:02.775005Z",
+        "continuous_connected_seconds": 2851.6165563999966,
+        "disconnected_at_utc": "2026-12-29T23:24:34.391561Z"
+      }
+    ],
+    "ended_at_utc": "2026-12-29T23:24:34.497327Z",
+    "finalized_candles": 4,
+    "observation_window_seconds_monotonic": 3601.399126600001,
+    "received_event_records": 5944,
+    "started_at_utc": "2026-12-29T22:24:30.444636Z",
+    "total_connected_seconds_monotonic": 3591.4588739999963
+  },
+  "primary_run_commit": "a9b6b08a42707d0983637ea0d78eec851cc134fd",
+  "schema_version": "athena.live_feed_acceptance_evidence.v1"
+}
