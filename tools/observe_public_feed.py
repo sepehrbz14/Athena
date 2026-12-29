@@ -66,6 +66,7 @@ def main() -> None:
     clock_samples: list[dict[str, object]] = []
     connection_state: dict[str, object] = {
         "current_started_monotonic": None,
+        "first_connection_monotonic": None,
         "last_disconnected_monotonic": None,
         "intervals": [],
     }
@@ -77,6 +78,8 @@ def main() -> None:
         intervals = connection_state["intervals"]
         if connected:
             connection_state["current_started_monotonic"] = now_monotonic
+            if connection_state["first_connection_monotonic"] is None:
+                connection_state["first_connection_monotonic"] = now_monotonic
             connection_state["last_disconnected_monotonic"] = None
             intervals.append({"connected_at_utc": at_utc.isoformat().replace("+00:00", "Z"),
                               "disconnected_at_utc": None,
@@ -118,9 +121,12 @@ def main() -> None:
 
     def stop() -> bool:
         now_monotonic = time.monotonic()
-        connected_started = connection_state["current_started_monotonic"]
-        if connected_started is not None:
-            return now_monotonic - connected_started >= args.duration_seconds
+        first_connected = connection_state["first_connection_monotonic"]
+        if first_connected is not None:
+            # The requested window measures continuous feed observation from
+            # first connection, including explicitly recorded reconnect gaps.
+            # Connection uptime remains a separate reported quantity.
+            return now_monotonic - first_connected >= args.duration_seconds
         last_disconnected = connection_state["last_disconnected_monotonic"]
         retry_started = started_monotonic if last_disconnected is None else last_disconnected
         return now_monotonic - retry_started >= args.retry_grace_seconds
@@ -132,13 +138,19 @@ def main() -> None:
     ended_utc = datetime.now(UTC)
     elapsed_seconds = time.monotonic() - started_monotonic
     intervals = connection_state["intervals"]
-    continuous_connection_seconds = (intervals[-1]["continuous_connected_seconds"]
-                                     if intervals else 0.0)
+    last_connection_segment_seconds = (intervals[-1]["continuous_connected_seconds"]
+                                       if intervals else 0.0)
     if connection_state["current_started_monotonic"] is not None:
-        continuous_connection_seconds = (time.monotonic()
-                                         - connection_state["current_started_monotonic"])
+        last_connection_segment_seconds = (time.monotonic()
+                                           - connection_state["current_started_monotonic"])
     total_connected_seconds = sum(
         interval["continuous_connected_seconds"] or 0.0 for interval in intervals)
+    first_connected = connection_state["first_connection_monotonic"]
+    observation_window_seconds = (0.0 if first_connected is None
+                                  else time.monotonic() - first_connected)
+    longest_connection_segment_seconds = max(
+        (interval["continuous_connected_seconds"] or 0.0 for interval in intervals),
+        default=last_connection_segment_seconds)
 
     capture = AppendOnlyCapture(output_root)
     capture.verify()
@@ -159,10 +171,13 @@ def main() -> None:
         "ended_at_utc": ended_utc.isoformat().replace("+00:00", "Z"),
         "elapsed_seconds_monotonic": elapsed_seconds,
         "requested_duration_seconds": args.duration_seconds,
+        "duration_basis": "monotonic_observation_window_since_first_successful_connection_including_reconnect_gaps",
         "connection_intervals": intervals,
+        "observation_window_seconds_monotonic": observation_window_seconds,
         "total_connected_seconds_monotonic": total_connected_seconds,
-        "continuous_connection_seconds_monotonic": continuous_connection_seconds,
-        "complete_duration_observed": continuous_connection_seconds >= args.duration_seconds,
+        "last_connection_segment_seconds_monotonic": last_connection_segment_seconds,
+        "longest_connection_segment_seconds_monotonic": longest_connection_segment_seconds,
+        "complete_duration_observed": observation_window_seconds >= args.duration_seconds,
         "received_event_records": len(raw_rows),
         "finalized_candles": len(candle_rows),
         "duplicate_integrity_events": sum(
