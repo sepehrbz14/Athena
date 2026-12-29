@@ -7,13 +7,15 @@ import socketserver
 import socket
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
 from crypto_bot.market_data_feed import (
-    AppendOnlyCapture, BinanceUsdM15mFeed, CaptureIntegrityError, FeedConfig, FeedHealthState,
+    AppendOnlyCapture, BinanceUsdM15mFeed, CaptureIntegrityError, ClockReference,
+    FeedConfig, FeedHealthState,
 )
 
 UTC = timezone.utc
@@ -110,6 +112,99 @@ class MarketFeedTests(unittest.TestCase):
         self.assertAlmostEqual(2_600.0, reference.offset_ms, delta=1.0)
         self.assertGreaterEqual(reference.uncertainty_ms, 2_500.0)
 
+    def test_clock_reference_freshness_uses_monotonic_age_and_rejects_expired_candles(self):
+        measured = time.monotonic_ns() - 5_000_000_000
+        self.feed.set_test_clock_reference(0.0, 10.0, OPEN, 20.0, measured)
+        with patch("crypto_bot.market_data_feed.time.monotonic_ns", return_value=measured + 5_000_000_000):
+            self.assertEqual(5.0, self.feed.clock_reference_age_seconds())
+            self.assertEqual("accepted", self.feed.process_message(message(), OPEN + timedelta(minutes=15, seconds=2)))
+        with patch("crypto_bot.market_data_feed.time.monotonic_ns", return_value=measured + 121_000_000_000):
+            self.assertEqual(121.0, self.feed.clock_reference_age_seconds())
+            self.assertEqual("clock_sync_stale", self.feed.process_message(
+                message(OPEN + timedelta(minutes=15)), OPEN + timedelta(minutes=30, seconds=2)))
+            health = self.feed.health(OPEN + timedelta(minutes=30, seconds=2)).to_dict()
+        self.assertEqual("stale", health["clock_sync_status"])
+        self.assertEqual(121.0, health["clock_reference_age_seconds"])
+        candles = [row for row in (self.root / "capture.jsonl").read_text().splitlines()
+                   if json.loads(row)["kind"] == "candle"]
+        self.assertEqual(1, len(candles))
+
+    def test_wall_clock_adjustment_does_not_change_monotonic_reference_age(self):
+        measured = time.monotonic_ns() - 7_000_000_000
+        self.feed.set_test_clock_reference(0.0, 10.0, OPEN, 20.0, measured)
+        with patch("crypto_bot.market_data_feed.time.monotonic_ns", return_value=measured + 7_000_000_000):
+            age_before_wall_adjustment = self.feed.clock_reference_age_seconds()
+            self.feed.health(OPEN - timedelta(days=30))
+            age_after_wall_adjustment = self.feed.clock_reference_age_seconds()
+            self.feed.health(OPEN + timedelta(days=30))
+            age_after_forward_wall_adjustment = self.feed.clock_reference_age_seconds()
+        self.assertEqual(7.0, age_before_wall_adjustment)
+        self.assertEqual(age_before_wall_adjustment, age_after_wall_adjustment)
+        self.assertEqual(age_before_wall_adjustment, age_after_forward_wall_adjustment)
+
+    def test_periodic_clock_refresh_and_recovery_after_failed_refresh(self):
+        config = FeedConfig(OPEN - timedelta(minutes=15), self.root / "periodic",
+                            clock_reference_max_age_seconds=0.1,
+                            clock_refresh_interval_seconds=0.000001)
+        feed = BinanceUsdM15mFeed(config)
+        sync_calls = {"count": 0}
+        def sync():
+            sync_calls["count"] += 1
+            if sync_calls["count"] == 2:
+                raise OSError("synthetic time endpoint failure")
+            return ClockReference(0.0, 10.0, OPEN, 20.0, time.monotonic_ns())
+        class FakeSocket:
+            def recv_data(self):
+                return 1, json.dumps(message(completed=False)).encode()
+            def close(self):
+                return None
+        stops = {"count": 0}
+        def stop():
+            stops["count"] += 1
+            return sync_calls["count"] >= 2 and not feed.connected
+        feed.run_public(stop, socket_factory=lambda *args, **kwargs: FakeSocket(), clock_sync=sync)
+        health = feed.health(OPEN).to_dict()
+        self.assertEqual(2, sync_calls["count"])
+        self.assertEqual(1, health["clock_sync_failure_count"])
+        self.assertEqual("unavailable", health["clock_sync_status"])
+        self.assertEqual("clock_sync_failure", health["last_connection_close_classification"])
+        self.assertEqual(1, health["connection_interruption_count"])
+        self.assertIsNone(feed.clock_reference)
+
+        recovered = feed._refresh_clock_reference(lambda: ClockReference(
+            0.0, 10.0, OPEN, 20.0, time.monotonic_ns()))
+        self.assertIsNotNone(recovered)
+        self.assertEqual("synchronized", feed.clock_sync_status)
+        self.assertEqual("accepted", feed.process_message(message(), OPEN + timedelta(minutes=15, seconds=2)))
+
+    def test_successful_periodic_clock_refresh_keeps_connection_synchronized(self):
+        config = FeedConfig(OPEN - timedelta(minutes=15), self.root / "periodic-success",
+                            clock_reference_max_age_seconds=5.0,
+                            clock_refresh_interval_seconds=0.01)
+        feed = BinanceUsdM15mFeed(config)
+        sync_calls = {"count": 0}
+
+        def sync():
+            sync_calls["count"] += 1
+            return ClockReference(0.0, 10.0, OPEN, 20.0, time.monotonic_ns())
+
+        class FakeSocket:
+            def recv_data(self):
+                return 1, json.dumps(message(completed=False)).encode()
+            def close(self):
+                return None
+
+        def stop():
+            return sync_calls["count"] >= 2 and feed.connected
+
+        feed.run_public(stop, socket_factory=lambda *args, **kwargs: FakeSocket(), clock_sync=sync)
+        health = feed.health(OPEN).to_dict()
+        self.assertEqual(2, sync_calls["count"])
+        self.assertEqual(0, health["clock_sync_failure_count"])
+        self.assertEqual("synchronized", health["clock_sync_status"])
+        self.assertEqual(1, health["intentional_shutdown_count"])
+        self.assertEqual(0, health["connection_interruption_count"])
+
     def test_restart_recovers_chain_checkpoint_and_idempotency(self):
         self.feed.connection_changed(True, OPEN + timedelta(minutes=15, seconds=2))
         self.feed.process_message(message(), OPEN + timedelta(minutes=15, seconds=2))
@@ -187,13 +282,18 @@ class MarketFeedTests(unittest.TestCase):
                                  socket_factory=local_socket_factory)
         health = self.feed.health(OPEN)
         self.assertGreaterEqual(health.connection_attempt_count, 4)
-        self.assertEqual(2, health.successful_reconnection_count)
+        self.assertEqual(1, health.successful_reconnection_count)
         self.assertEqual(1, health.failed_connection_attempt_count)
-        self.assertEqual(2, health.connection_interruption_count)
+        self.assertEqual(1, health.connection_interruption_count)
         self.assertFalse(health.connected)
         self.assertEqual(4, connections["count"])
         self.assertEqual(1, health.duplicate_count)
         self.assertEqual(1, health.invalid_event_count)
+        self.assertEqual(1, health.failed_handshake_count)
+        self.assertEqual(1, health.normal_peer_close_count)
+        self.assertEqual(1, health.intentional_shutdown_count)
+        self.assertEqual(1, health.unexpected_transport_eof_count)
+        self.assertEqual("intentional_shutdown", health.last_connection_close_classification)
         self.assertIsNotNone(self.feed.last_completed)
 
     def test_shutdown_while_retrying_does_not_count_an_interruption(self):
@@ -210,9 +310,63 @@ class MarketFeedTests(unittest.TestCase):
         health = self.feed.health(OPEN)
         self.assertEqual(1, calls["connect"])
         self.assertEqual(1, health.failed_connection_attempt_count)
+        self.assertEqual(0, health.failed_handshake_count)
         self.assertEqual(0, health.connection_interruption_count)
         self.assertEqual(0, health.reconnection_failure_count)
         self.assertFalse(health.connected)
+
+    def test_abnormal_close_code_and_receive_exception_are_classified(self):
+        import websocket
+
+        def run_case(frame_bytes):
+            class Handler(socketserver.BaseRequestHandler):
+                def handle(self):
+                    request = b""
+                    while b"\r\n\r\n" not in request:
+                        request += self.request.recv(4096)
+                    key = next(line.split(b":", 1)[1].strip() for line in request.split(b"\r\n")
+                               if line.lower().startswith(b"sec-websocket-key:"))
+                    accept = base64.b64encode(hashlib.sha1(
+                        key + b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest())
+                    self.request.sendall(b"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n"
+                                         b"Connection: Upgrade\r\nSec-WebSocket-Accept: " + accept + b"\r\n\r\n")
+                    self.request.sendall(frame_bytes)
+
+            class Server(socketserver.ThreadingTCPServer):
+                allow_reuse_address = True
+                daemon_threads = True
+
+            server = Server(("127.0.0.1", 0), Handler)
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            feed = BinanceUsdM15mFeed(FeedConfig(OPEN - timedelta(minutes=15), self.root / "close-case"))
+            feed.set_test_clock_reference(0.0, 10.0, OPEN, 20.0)
+            with self.subTest(frame=frame_bytes), patch("time.sleep", return_value=None):
+                feed.run_public(lambda: False if not feed.connection_attempts else not feed.connected,
+                                stream_url=f"ws://127.0.0.1:{server.server_address[1]}/feed",
+                                clock_sync=lambda: feed.clock_reference,
+                                socket_factory=lambda url, timeout: websocket.create_connection(url, timeout=2))
+            server.shutdown()
+            server.server_close()
+            thread.join(2)
+            return feed.health(OPEN)
+
+        empty_close = run_case(b"\x88\x00")  # Valid close frame with no status code.
+        self.assertEqual(1, empty_close.normal_peer_close_count)
+        self.assertIsNone(empty_close.last_connection_close_code)
+        self.assertEqual("normal_peer_close", empty_close.last_connection_close_classification)
+        self.assertEqual(0, empty_close.connection_interruption_count)
+
+        abnormal = run_case(b"\x88\x02\x03\xf3")  # Close code 1011.
+        self.assertEqual(1, abnormal.abnormal_close_count)
+        self.assertEqual(1011, abnormal.last_connection_close_code)
+        self.assertEqual("abnormal_close", abnormal.last_connection_close_classification)
+        self.assertEqual(1, abnormal.connection_interruption_count)
+
+        receive_error = run_case(b"\xc1\x00")  # Invalid RSV bit, rejected by websocket-client.
+        self.assertEqual(1, receive_error.receive_exception_count)
+        self.assertEqual("receive_exception", receive_error.last_connection_close_classification)
+        self.assertEqual(1, receive_error.connection_interruption_count)
 
     def test_corruption_and_partial_tail_fail_closed(self):
         self.feed.process_message(message(), OPEN + timedelta(minutes=15, seconds=2))

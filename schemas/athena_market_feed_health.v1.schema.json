@@ -8,10 +8,14 @@
     "schema_version", "state", "connected", "last_received_event_utc",
     "last_completed_candle_open_utc", "event_to_receipt_delay_ms",
     "exchange_clock_offset_ms", "clock_offset_uncertainty_ms", "clock_reference_round_trip_ms",
+    "clock_reference_age_seconds", "clock_sync_status", "clock_sync_failure_count",
     "missing_interval_count", "duplicate_count", "invalid_event_count",
     "out_of_order_count", "connection_attempt_count", "successful_reconnection_count",
-    "failed_connection_attempt_count", "connection_interruption_count",
-    "reconnection_failure_count", "persistence_status", "recorded_at_utc"
+    "failed_connection_attempt_count", "failed_handshake_count", "connection_interruption_count",
+    "reconnection_failure_count", "normal_peer_close_count", "intentional_shutdown_count",
+    "unexpected_transport_eof_count", "abnormal_close_count", "receive_exception_count",
+    "last_connection_close_classification", "last_connection_close_code",
+    "persistence_status", "recorded_at_utc"
   ],
   "properties": {
     "schema_version": {"const": "athena.market_feed_health.v1"},
@@ -23,6 +27,9 @@
     "exchange_clock_offset_ms": {"type": ["number", "null"]},
     "clock_offset_uncertainty_ms": {"type": ["number", "null"]},
     "clock_reference_round_trip_ms": {"type": ["number", "null"]},
+    "clock_reference_age_seconds": {"type": ["number", "null"], "minimum": 0},
+    "clock_sync_status": {"enum": ["synchronized", "stale", "unavailable", "uncertain", "offset_rejected"]},
+    "clock_sync_failure_count": {"type": "integer", "minimum": 0},
     "missing_interval_count": {"type": "integer", "minimum": 0},
     "duplicate_count": {"type": "integer", "minimum": 0},
     "invalid_event_count": {"type": "integer", "minimum": 0},
@@ -30,8 +37,16 @@
     "connection_attempt_count": {"type": "integer", "minimum": 0},
     "successful_reconnection_count": {"type": "integer", "minimum": 0},
     "failed_connection_attempt_count": {"type": "integer", "minimum": 0},
+    "failed_handshake_count": {"type": "integer", "minimum": 0},
     "connection_interruption_count": {"type": "integer", "minimum": 0},
     "reconnection_failure_count": {"type": "integer", "minimum": 0},
+    "normal_peer_close_count": {"type": "integer", "minimum": 0},
+    "intentional_shutdown_count": {"type": "integer", "minimum": 0},
+    "unexpected_transport_eof_count": {"type": "integer", "minimum": 0},
+    "abnormal_close_count": {"type": "integer", "minimum": 0},
+    "receive_exception_count": {"type": "integer", "minimum": 0},
+    "last_connection_close_classification": {"type": ["string", "null"], "enum": ["normal_peer_close", "intentional_shutdown", "unexpected_transport_eof", "abnormal_close", "receive_exception", "failed_handshake", "clock_sync_failure", null]},
+    "last_connection_close_code": {"type": ["integer", "null"], "minimum": 0, "maximum": 65535},
     "persistence_status": {"enum": ["healthy", "failed"]},
     "recorded_at_utc": {"type": "string", "format": "date-time", "pattern": "Z$"}
   }
