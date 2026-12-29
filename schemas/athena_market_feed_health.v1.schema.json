@@ -4,23 +4,35 @@
   "title": "Athena public market feed health v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "state", "connected", "last_received_event_utc", "last_completed_candle_open_utc", "feed_latency_ms", "clock_skew_ms", "missing_interval_count", "duplicate_count", "invalid_event_count", "out_of_order_count", "reconnection_count", "connection_interruption_count", "reconnection_failure_count", "persistence_status", "recorded_at_utc"],
+  "required": [
+    "schema_version", "state", "connected", "last_received_event_utc",
+    "last_completed_candle_open_utc", "event_to_receipt_delay_ms",
+    "exchange_clock_offset_ms", "clock_offset_uncertainty_ms", "clock_reference_round_trip_ms",
+    "missing_interval_count", "duplicate_count", "invalid_event_count",
+    "out_of_order_count", "connection_attempt_count", "successful_reconnection_count",
+    "failed_connection_attempt_count", "connection_interruption_count",
+    "reconnection_failure_count", "persistence_status", "recorded_at_utc"
+  ],
   "properties": {
     "schema_version": {"const": "athena.market_feed_health.v1"},
     "state": {"enum": ["healthy", "degraded", "stale", "unavailable"]},
     "connected": {"type": "boolean"},
-    "last_received_event_utc": {"type": ["string", "null"], "format": "date-time"},
-    "last_completed_candle_open_utc": {"type": ["string", "null"], "format": "date-time"},
-    "feed_latency_ms": {"type": ["number", "null"]},
-    "clock_skew_ms": {"type": ["number", "null"]},
+    "last_received_event_utc": {"type": ["string", "null"], "format": "date-time", "pattern": "Z$"},
+    "last_completed_candle_open_utc": {"type": ["string", "null"], "format": "date-time", "pattern": "Z$"},
+    "event_to_receipt_delay_ms": {"type": ["number", "null"]},
+    "exchange_clock_offset_ms": {"type": ["number", "null"]},
+    "clock_offset_uncertainty_ms": {"type": ["number", "null"]},
+    "clock_reference_round_trip_ms": {"type": ["number", "null"]},
     "missing_interval_count": {"type": "integer", "minimum": 0},
     "duplicate_count": {"type": "integer", "minimum": 0},
     "invalid_event_count": {"type": "integer", "minimum": 0},
     "out_of_order_count": {"type": "integer", "minimum": 0},
-    "reconnection_count": {"type": "integer", "minimum": 0},
+    "connection_attempt_count": {"type": "integer", "minimum": 0},
+    "successful_reconnection_count": {"type": "integer", "minimum": 0},
+    "failed_connection_attempt_count": {"type": "integer", "minimum": 0},
     "connection_interruption_count": {"type": "integer", "minimum": 0},
     "reconnection_failure_count": {"type": "integer", "minimum": 0},
     "persistence_status": {"enum": ["healthy", "failed"]},
-    "recorded_at_utc": {"type": "string", "format": "date-time"}
+    "recorded_at_utc": {"type": "string", "format": "date-time", "pattern": "Z$"}
   }
 }

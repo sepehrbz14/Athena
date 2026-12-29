@@ -17,12 +17,14 @@ from pathlib import Path
 import argparse
 import time
 from typing import Any, Callable
+import urllib.request
 
 from .models import Candle
 
 UTC = timezone.utc
 PROTOCOL_URL = "https://developers.binance.com/docs/derivatives/usds-margined-futures/websocket-market-streams/Kline-Candlestick-Streams"
 STREAM_URL = "wss://fstream.binance.com/market/ws/btcusdt@kline_15m"
+SERVER_TIME_URL = "https://fapi.binance.com/fapi/v1/time"
 SCHEMA_VERSION = "athena.market_feed_health.v1"
 INTERVAL = timedelta(minutes=15)
 
@@ -59,7 +61,8 @@ class FeedHealthState(str, Enum):
 class FeedConfig:
     prospective_start_utc: datetime
     output_root: Path
-    clock_skew_tolerance_ms: int = 2_000
+    max_clock_offset_ms: int = 2_000
+    max_clock_offset_uncertainty_ms: int = 1_000
     stale_after_seconds: int = 1_800
     instrument: str = "BTCUSDT"
     venue: str = "BINANCE_USDM"
@@ -69,7 +72,7 @@ class FeedConfig:
         _ts(self.prospective_start_utc)
         if self.instrument != "BTCUSDT" or self.venue != "BINANCE_USDM" or self.interval != "15m":
             raise ValueError("v1 is pinned to Binance USD-M BTCUSDT perpetual 15m")
-        if self.clock_skew_tolerance_ms < 0 or self.stale_after_seconds <= 0:
+        if self.max_clock_offset_ms < 0 or self.max_clock_offset_uncertainty_ms < 0 or self.stale_after_seconds <= 0:
             raise ValueError("invalid feed health thresholds")
         root = Path(self.output_root).expanduser().resolve()
         repository_root = Path(__file__).resolve().parents[1]
@@ -106,6 +109,20 @@ class FeedEvent:
             result[key] = _ts(getattr(self, key))
         result["idempotency_key"] = self.idempotency_key
         return result
+
+
+@dataclass(frozen=True, slots=True)
+class ClockReference:
+    offset_ms: float
+    uncertainty_ms: float
+    measured_at_utc: datetime
+    round_trip_ms: float
+
+    def __post_init__(self):
+        _ts(self.measured_at_utc)
+        if not math.isfinite(self.offset_ms) or not math.isfinite(self.uncertainty_ms) \
+                or not math.isfinite(self.round_trip_ms) or self.uncertainty_ms < 0 or self.round_trip_ms < 0:
+            raise ValueError("clock reference must be finite with nonnegative uncertainty and RTT")
 
 
 class CaptureIntegrityError(RuntimeError):
@@ -186,13 +203,17 @@ class FeedHealthAssessment:
     connected: bool
     last_received_event_utc: str | None
     last_completed_candle_open_utc: str | None
-    feed_latency_ms: float | None
-    clock_skew_ms: float | None
+    event_to_receipt_delay_ms: float | None
+    exchange_clock_offset_ms: float | None
+    clock_offset_uncertainty_ms: float | None
+    clock_reference_round_trip_ms: float | None
     missing_interval_count: int
     duplicate_count: int
     invalid_event_count: int
     out_of_order_count: int
-    reconnection_count: int
+    connection_attempt_count: int
+    successful_reconnection_count: int
+    failed_connection_attempt_count: int
     connection_interruption_count: int
     reconnection_failure_count: int
     persistence_status: str
@@ -220,9 +241,10 @@ class BinanceUsdM15mFeed:
         self.last_received: datetime | None = None
         self.last_completed: datetime | None = (datetime.fromisoformat(self.capture.last_candle_open_utc.replace("Z", "+00:00"))
                                                if self.capture.last_candle_open_utc else None)
-        self.latency_ms: float | None = None
-        self.skew_ms: float | None = None
-        self.missing = self.duplicates = self.invalid = self.out_of_order = self.reconnections = 0
+        self.event_delay_ms: float | None = None
+        self.clock_reference: ClockReference | None = None
+        self.missing = self.duplicates = self.invalid = self.out_of_order = 0
+        self.connection_attempts = self.successful_reconnections = self.failed_connection_attempts = 0
         self.interruptions = self.reconnect_failures = 0
         self.persistence_status = "healthy"
 
@@ -231,13 +253,26 @@ class BinanceUsdM15mFeed:
         self.last_received = receipt_time_utc
         try:
             event = self.normalize(message, receipt_time_utc)
-            self.latency_ms = (event.local_receipt_utc - event.event_time_utc).total_seconds() * 1000
-            self.skew_ms = -self.latency_ms
             self.capture.append("raw_event", {"message": message, "local_receipt_utc": _ts(receipt_time_utc)})
-            if abs(self.skew_ms) > self.config.clock_skew_tolerance_ms:
+            if self.clock_reference is None:
+                self.capture.append("integrity_event", {"reason": "clock_sync_unavailable"})
+                return "clock_sync_unavailable"
+            self.event_delay_ms = ((event.local_receipt_utc - event.event_time_utc).total_seconds() * 1000
+                                  + self.clock_reference.offset_ms)
+            if self.clock_reference.uncertainty_ms > self.config.max_clock_offset_uncertainty_ms:
                 self.invalid += 1
-                self.capture.append("integrity_event", {"reason": "clock_skew", "skew_ms": self.skew_ms})
-                return "clock_skew"
+                self.capture.append("integrity_event", {"reason": "clock_offset_uncertainty",
+                                                          "uncertainty_ms": self.clock_reference.uncertainty_ms})
+                return "clock_sync_uncertain"
+            if abs(self.clock_reference.offset_ms) > self.config.max_clock_offset_ms:
+                self.invalid += 1
+                self.capture.append("integrity_event", {"reason": "clock_offset", "offset_ms": self.clock_reference.offset_ms})
+                return "clock_offset"
+            corrected_event_time = event.event_time_utc - timedelta(milliseconds=self.clock_reference.offset_ms)
+            if corrected_event_time > receipt_time_utc:
+                self.invalid += 1
+                self.capture.append("integrity_event", {"reason": "future_exchange_event_after_clock_correction"})
+                return "future_timestamp"
             if not event.completed:
                 return "incomplete_candle_ignored"
             if event.candle_close_utc > receipt_time_utc:
@@ -294,20 +329,55 @@ class BinanceUsdM15mFeed:
         event = FeedEvent(event_time, opened, close_inclusive + timedelta(milliseconds=1), receipt,
                           self.config.instrument, self.config.interval, *values, k.get("x") is True)
         event.candle()
-        if event.event_time_utc > receipt:
-            raise ValueError("future exchange event time")
         return event
 
-    def connection_changed(self, connected: bool, now_utc: datetime, reconnect: bool = False) -> None:
+    @staticmethod
+    def estimate_clock_reference(server_time_ms: int, wall_send_utc: datetime,
+                                 wall_receive_utc: datetime, monotonic_round_trip_ms: float) -> ClockReference:
+        _ts(wall_send_utc); _ts(wall_receive_utc)
+        if not math.isfinite(monotonic_round_trip_ms) or monotonic_round_trip_ms < 0:
+            raise ValueError("monotonic RTT must be finite and nonnegative")
+        server = _parse_ms(server_time_ms, "server time")
+        midpoint = wall_send_utc + (wall_receive_utc - wall_send_utc) / 2
+        offset = (server - midpoint).total_seconds() * 1000
+        # Conservative symmetric-path estimate: half the monotonic RTT. The
+        # assumption and uncertainty are surfaced rather than hidden.
+        wall_elapsed_ms = abs((wall_receive_utc - wall_send_utc).total_seconds() * 1000)
+        uncertainty = monotonic_round_trip_ms / 2 + abs(wall_elapsed_ms - monotonic_round_trip_ms) / 2
+        return ClockReference(offset, uncertainty, wall_receive_utc,
+                              monotonic_round_trip_ms)
+
+    def synchronize_clock(self) -> ClockReference:
+        # A failed refresh must not leave a stale reference usable by a new
+        # connection attempt.
+        self.clock_reference = None
+        sent = datetime.now(UTC)
+        tick = time.monotonic_ns()
+        with urllib.request.urlopen(SERVER_TIME_URL, timeout=5) as response:
+            body = json.loads(response.read())
+        elapsed_ms = (time.monotonic_ns() - tick) / 1_000_000
+        received = datetime.now(UTC)
+        reference = self.estimate_clock_reference(body["serverTime"], sent, received, elapsed_ms)
+        if reference.uncertainty_ms > self.config.max_clock_offset_uncertainty_ms:
+            self.clock_reference = None
+            raise ValueError("server-time measurement uncertainty exceeds configured limit")
+        self.clock_reference = reference
+        return reference
+
+    def set_test_clock_reference(self, offset_ms: float, uncertainty_ms: float, measured_at_utc: datetime,
+                                 round_trip_ms: float = 0.0) -> None:
+        reference = ClockReference(offset_ms, uncertainty_ms, measured_at_utc, round_trip_ms)
+        self.clock_reference = (reference if uncertainty_ms <= self.config.max_clock_offset_uncertainty_ms
+                                else None)
+
+    def connection_changed(self, connected: bool, now_utc: datetime, *, unexpected: bool = False) -> None:
         _ts(now_utc)
-        if self.connected and not connected:
+        if self.connected and not connected and unexpected:
             self.interruptions += 1
-        if reconnect:
-            self.reconnections += 1
         self.connected = connected
         try:
             self.capture.append("connection", {"connected": connected, "at_utc": _ts(now_utc),
-                                                "reconnect": reconnect})
+                                                "unexpected": unexpected})
         except Exception:
             self.persistence_status = "failed"
 
@@ -317,47 +387,87 @@ class BinanceUsdM15mFeed:
         completed_age = (None if self.last_completed is None else
                          (now_utc - (self.last_completed + INTERVAL)).total_seconds())
         if self.persistence_status != "healthy" or not self.connected or self.last_received is None \
-                or self.last_completed is None:
+                or self.last_completed is None or self.clock_reference is None:
             state = FeedHealthState.UNAVAILABLE
         elif ((age is not None and age > self.config.stale_after_seconds)
               or (completed_age is not None and completed_age > self.config.stale_after_seconds)):
             state = FeedHealthState.STALE
-        elif self.invalid or self.duplicates or self.out_of_order or self.missing or \
-                (self.skew_ms is not None and abs(self.skew_ms) > self.config.clock_skew_tolerance_ms):
+        elif self.invalid or self.duplicates or self.out_of_order or self.missing or self.clock_reference is None \
+                or abs(self.clock_reference.offset_ms) > self.config.max_clock_offset_ms \
+                or self.clock_reference.uncertainty_ms > self.config.max_clock_offset_uncertainty_ms:
             state = FeedHealthState.DEGRADED
         else:
             state = FeedHealthState.HEALTHY
         return FeedHealthAssessment(SCHEMA_VERSION, state, self.connected,
             _ts(self.last_received) if self.last_received else None,
-            _ts(self.last_completed) if self.last_completed else None, self.latency_ms, self.skew_ms,
-            self.missing, self.duplicates, self.invalid, self.out_of_order, self.reconnections,
+            _ts(self.last_completed) if self.last_completed else None, self.event_delay_ms,
+            self.clock_reference.offset_ms if self.clock_reference else None,
+            self.clock_reference.uncertainty_ms if self.clock_reference else None,
+            self.clock_reference.round_trip_ms if self.clock_reference else None,
+            self.missing, self.duplicates, self.invalid, self.out_of_order, self.connection_attempts,
+            self.successful_reconnections, self.failed_connection_attempts,
             self.interruptions, self.reconnect_failures, self.persistence_status, _ts(now_utc))
 
-    def run_public(self, stop: Callable[[], bool] = lambda: False) -> None:
+    def run_public(self, stop: Callable[[], bool] = lambda: False, *,
+                   socket_factory: Callable[..., Any] | None = None,
+                   stream_url: str = STREAM_URL,
+                   clock_sync: Callable[[], ClockReference] | None = None) -> None:
         """Connect to the public stream. Reconnects are observable; no private endpoint is used."""
         import websocket
+        factory = socket_factory or websocket.create_connection
+        synchronize = clock_sync or self.synchronize_clock
         delay = 1.0
+        ever_connected = False
         while not stop():
             socket = None
+            established = False
+            self.connection_attempts += 1
             try:
-                socket = websocket.create_connection(STREAM_URL, timeout=30)
-                self.connection_changed(True, datetime.now(UTC), reconnect=self.reconnections > 0)
+                reference = synchronize()
+                if reference.uncertainty_ms > self.config.max_clock_offset_uncertainty_ms or \
+                        abs(reference.offset_ms) > self.config.max_clock_offset_ms:
+                    raise ValueError("clock reference unavailable or outside tolerance")
+                self.clock_reference = reference
+                socket = factory(stream_url, timeout=30)
+                established = True
+                if ever_connected and self.interruptions:
+                    self.successful_reconnections += 1
+                ever_connected = True
+                self.connection_changed(True, datetime.now(UTC))
                 delay = 1.0
-                while not stop():
+                shutdown_requested = False
+                while True:
+                    if stop():
+                        shutdown_requested = True
+                        break
                     raw = socket.recv()
                     received = datetime.now(UTC)
-                    if raw:
-                        self.process_message(json.loads(raw), received)
+                    if not raw:
+                        # websocket-client returns an empty payload after a peer close.
+                        # Treat it as transport termination instead of spinning on recv().
+                        break
+                    try:
+                        decoded = json.loads(raw)
+                        self.process_message(decoded, received)
+                    except Exception:
+                        self.invalid += 1
+                        self.capture.append("integrity_event", {"reason": "malformed_websocket_frame",
+                                                                  "local_receipt_utc": _ts(received)})
                 socket.close()
-                self.connection_changed(False, datetime.now(UTC))
+                self.connection_changed(False, datetime.now(UTC), unexpected=not shutdown_requested)
+                if shutdown_requested:
+                    return
             except Exception:
+                if not established:
+                    self.failed_connection_attempts += 1
                 if socket is not None:
                     try:
                         socket.close()
                     except Exception:
                         pass
-                self.reconnect_failures += 1
-                self.connection_changed(False, datetime.now(UTC), reconnect=True)
+                if established:
+                    self.reconnect_failures += 1
+                self.connection_changed(False, datetime.now(UTC), unexpected=established)
                 time.sleep(delay)
                 delay = min(delay * 2, 60.0)
 
