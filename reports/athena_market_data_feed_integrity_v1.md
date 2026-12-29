@@ -34,7 +34,9 @@ Before any long-running prospective observation, configure a second independentl
 
 The focused feed suite has 11 tests. It covers completed and incomplete candles, duplicate idempotency, gaps, reordering, invalid OHLCV, clock offset/uncertainty versus long network delay, positive and negative offsets, wall-clock steps with monotonic RTT, restart recovery, hash-chain corruption, real local WebSocket handshake and receive-loop behavior, malformed/incomplete/completed frames, abrupt disconnect, handshake failure, successful repeated reconnects, graceful close, and shutdown while retrying. The local WebSocket server is deterministic and has no Binance dependency.
 
-Focused feed suite: 11/11 passed locally. Complete regression used `python -m unittest discover -s tests -v` with `TEMP`, `TMP`, and `TMPDIR` set to the workspace-local `athena-feed-ci-temp` directory (outside the checkout and on the same volume); 371/371 passed. With the managed runner's default redirected temporary path, unrelated Windows custody and atomic-replacement tests failed; workspace-local temp configuration resolved those environment errors. Hosted results for this revision are recorded after the exact published commit is verified.
+Focused feed suite: 11/11 passed locally. Complete regression used `python -m unittest discover -s tests -v` with `TEMP`, `TMP`, and `TMPDIR` set to the workspace-local `athena-feed-ci-temp` directory (outside the checkout and on the same volume); 371/371 passed. With the managed runner's default redirected temporary path, unrelated Windows custody and atomic-replacement tests failed; workspace-local temp configuration resolved those environment errors.
+
+Hosted workflow run 195 (`52420804628`) for commit `0f22c779feca3d89e9cb3861c10e9a8df7c5ea9b`: Ubuntu latest full suite, Windows full suite, and synthetic Linux custody acceptance passed. Ubuntu 24.04 full suite remained in the checkout step at 01:06:39Z, so this run did not yet provide a complete matrix. A fresh workflow run is required for final Ubuntu 24.04 evidence.
 
 ## Live public-feed smoke test
 
