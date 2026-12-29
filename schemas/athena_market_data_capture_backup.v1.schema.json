@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athena.local/schemas/athena_market_data_capture_backup.v1.schema.json",
+  "title": "Athena market data capture backup manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "backup_id", "created_at_utc", "source_identity", "record_count", "terminal_hash", "files"],
+  "properties": {
+    "schema_version": {"const": "athena.market_data_capture_backup.v1"},
+    "backup_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+    "created_at_utc": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "source_identity": {"type": "string", "minLength": 1},
+    "record_count": {"type": "integer", "minimum": 0},
+    "terminal_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capture.jsonl", "checkpoint.json"],
+      "properties": {
+        "capture.jsonl": {"$ref": "#/$defs/file_entry"},
+        "checkpoint.json": {"$ref": "#/$defs/file_entry"}
+      }
+    }
+  },
+  "$defs": {
+    "file_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bytes", "sha256"],
+      "properties": {
+        "bytes": {"type": "integer", "minimum": 0},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    }
+  }
+}
