@@ -252,9 +252,8 @@ class MarketFeedTests(unittest.TestCase):
                     self.request.sendall(frame(json.dumps(message(completed=False))))
                     self.request.sendall(frame(json.dumps(message())))
                     self.request.sendall(frame("not-json"))
-                    # Abrupt transport loss (no WebSocket close frame).
-                    self.request.shutdown(socket.SHUT_RDWR)
-                    self.request.close()
+                    # Orderly TCP EOF without a WebSocket close frame.
+                    self.request.shutdown(socket.SHUT_WR)
                 else:
                     if number == 3:
                         # Re-delivery after reconnect must be idempotent.
@@ -367,6 +366,41 @@ class MarketFeedTests(unittest.TestCase):
         self.assertEqual(1, receive_error.receive_exception_count)
         self.assertEqual("receive_exception", receive_error.last_connection_close_classification)
         self.assertEqual(1, receive_error.connection_interruption_count)
+
+    def test_failed_handshake_is_not_an_established_connection_interruption(self):
+        import websocket
+
+        class Handler(socketserver.BaseRequestHandler):
+            def handle(self):
+                request = b""
+                while b"\r\n\r\n" not in request:
+                    request += self.request.recv(4096)
+                self.request.sendall(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n")
+
+        class Server(socketserver.ThreadingTCPServer):
+            allow_reuse_address = True
+            daemon_threads = True
+
+        server = Server(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 2)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        def stop():
+            return self.feed.failed_handshakes == 1
+
+        with patch("time.sleep", return_value=None):
+            self.feed.run_public(stop, stream_url=f"ws://127.0.0.1:{server.server_address[1]}/feed",
+                                 clock_sync=lambda: self.feed.clock_reference,
+                                 socket_factory=lambda url, timeout: websocket.create_connection(url, timeout=2))
+        health = self.feed.health(OPEN)
+        self.assertEqual(1, health.failed_handshake_count)
+        self.assertEqual("failed_handshake", health.last_connection_close_classification)
+        self.assertEqual(1, health.failed_connection_attempt_count)
+        self.assertEqual(0, health.connection_interruption_count)
+        self.assertEqual(0, health.successful_reconnection_count)
 
     def test_corruption_and_partial_tail_fail_closed(self):
         self.feed.process_message(message(), OPEN + timedelta(minutes=15, seconds=2))
