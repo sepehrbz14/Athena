@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athena.local/schemas/athena_live_feed_i0_i4_shadow_manifest.v1.schema.json",
+  "title": "Athena live feed I0-I4 shadow session manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "venue", "instrument_id", "exchange_symbol", "interval",
+    "source_kind", "started_at_utc", "integration_commit", "stream_url",
+    "source_capture_sha256", "source_summary_sha256", "portfolio_context_policy",
+    "evidence_qualification", "actionability", "dataset_id", "manifest_sha256"],
+  "properties": {
+    "schema_version": {"const": "athena.live_feed_i0_i4_shadow_manifest.v1"},
+    "venue": {"const": "BINANCE_USDM"},
+    "instrument_id": {"const": "BINANCE_USDM:BTCUSDT:PERPETUAL"},
+    "exchange_symbol": {"const": "BTCUSDT"},
+    "interval": {"const": "15m"},
+    "source_kind": {"enum": ["prospective_live", "accepted_capture_replay"]},
+    "started_at_utc": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "integration_commit": {"type": "string", "minLength": 1},
+    "stream_url": {"const": "wss://fstream.binance.com/market/ws/btcusdt@kline_15m"},
+    "source_capture_sha256": {"oneOf": [{"type": "string", "pattern": "^[0-9a-f]{64}$"}, {"type": "null"}]},
+    "source_summary_sha256": {"oneOf": [{"type": "string", "pattern": "^[0-9a-f]{64}$"}, {"type": "null"}]},
+    "portfolio_context_policy": {"const": "no_snapshot_means_i2_i4_unavailable; never synthesize"},
+    "evidence_qualification": {"const": "research_only"},
+    "actionability": {"const": "shadow_only"},
+    "dataset_id": {"type": "string", "pattern": "^binance-usdm-btcusdt-15m-[0-9a-f]{16}$"},
+    "manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"source_kind": {"const": "prospective_live"}}, "required": ["source_kind"]},
+      "then": {"properties": {"source_capture_sha256": {"type": "null"}, "source_summary_sha256": {"type": "null"}}}
+    },
+    {
+      "if": {"properties": {"source_kind": {"const": "accepted_capture_replay"}}, "required": ["source_kind"]},
+      "then": {"properties": {
+        "source_capture_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "source_summary_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }}
+    }
+  ]
+}

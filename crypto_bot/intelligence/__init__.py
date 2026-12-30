@@ -60,3 +60,17 @@ __all__ += [
 from .unified_shadow_pipeline import I0I4ShadowPipeline, UnifiedShadowPipelineAssessment
 
 __all__ += ["I0I4ShadowPipeline", "UnifiedShadowPipelineAssessment"]
+
+from .live_feed_shadow import (
+    FeedQuality, FeedToI0I4ShadowBridge, LiveFeedShadowOutcome,
+    PortfolioContextInput, PortfolioSnapshotProvider, ShadowOutcomeJournal,
+    build_research_i0_orchestrator, build_session_manifest,
+    replay_accepted_capture, run_live_shadow, validate_capture_chain,
+)
+
+__all__ += [
+    "FeedQuality", "FeedToI0I4ShadowBridge", "LiveFeedShadowOutcome",
+    "PortfolioContextInput", "PortfolioSnapshotProvider", "ShadowOutcomeJournal",
+    "build_research_i0_orchestrator", "build_session_manifest",
+    "replay_accepted_capture", "run_live_shadow", "validate_capture_chain",
+]

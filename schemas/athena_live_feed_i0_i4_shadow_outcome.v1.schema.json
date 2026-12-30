@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://athena.local/schemas/athena_live_feed_i0_i4_shadow_outcome.v1.schema.json",
+  "title": "Athena live feed I0-I4 shadow outcome v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "input_idempotency_key", "input_capture_record_sha256",
+    "dataset_id", "manifest_sha256", "instrument_id", "venue",
+    "candle_open_timestamp", "candle_close_timestamp",
+    "latest_source_observation_timestamp", "latest_input_availability_timestamp",
+    "assessment_timestamp", "feed_quality", "stage_statuses", "reason_codes",
+    "i0_snapshot", "i1_assessment", "pipeline_assessment", "selected_strategy_id",
+    "actionable", "shadow_only", "status", "outcome_id"
+  ],
+  "properties": {
+    "schema_version": {"const": "athena.live_feed_i0_i4_shadow_outcome.v1"},
+    "input_idempotency_key": {"type": "string", "minLength": 1},
+    "input_capture_record_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "dataset_id": {"type": "string", "minLength": 1},
+    "manifest_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "instrument_id": {"const": "BINANCE_USDM:BTCUSDT:PERPETUAL"},
+    "venue": {"const": "BINANCE_USDM"},
+    "candle_open_timestamp": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "candle_close_timestamp": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "latest_source_observation_timestamp": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "latest_input_availability_timestamp": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "assessment_timestamp": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "feed_quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "clock_sync_status", "clock_offset_ms", "clock_uncertainty_ms",
+        "event_to_receipt_delay_ms", "reference_age_seconds", "missing_intervals",
+        "duplicate_events", "invalid_events", "out_of_order_events"],
+      "properties": {
+        "state": {"enum": ["healthy", "degraded", "stale", "unavailable", "accepted_by_feed"]},
+        "clock_sync_status": {"type": "string", "minLength": 1},
+        "clock_offset_ms": {"type": ["number", "null"]},
+        "clock_uncertainty_ms": {"type": ["number", "null"], "minimum": 0},
+        "event_to_receipt_delay_ms": {"type": ["number", "null"]},
+        "reference_age_seconds": {"type": ["number", "null"], "minimum": 0},
+        "missing_intervals": {"type": "integer", "minimum": 0},
+        "duplicate_events": {"type": "integer", "minimum": 0},
+        "invalid_events": {"type": "integer", "minimum": 0},
+        "out_of_order_events": {"type": "integer", "minimum": 0}
+      }
+    },
+    "stage_statuses": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["I0", "I1", "I2", "I3", "I4"],
+      "properties": {
+        "I0": {"enum": ["completed", "unavailable", "blocked", "failed"]},
+        "I1": {"enum": ["completed", "unavailable", "blocked", "failed"]},
+        "I2": {"enum": ["completed", "unavailable", "blocked", "failed"]},
+        "I3": {"enum": ["completed", "unavailable", "blocked", "failed"]},
+        "I4": {"enum": ["completed", "unavailable", "blocked", "failed"]}
+      }
+    },
+    "reason_codes": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "i0_snapshot": {
+      "oneOf": [
+        {"$ref": "https://athena.local/schemas/athena_intelligence_snapshot.v1.schema.json"},
+        {"type": "null"}
+      ]
+    },
+    "i1_assessment": {
+      "oneOf": [
+        {"$ref": "https://athena.local/schemas/athena_strategy_suitability.v1.schema.json"},
+        {"type": "null"}
+      ]
+    },
+    "pipeline_assessment": {
+      "oneOf": [
+        {"$ref": "https://athena.local/schemas/athena_i0_i4_unified_shadow_pipeline.v1.schema.json"},
+        {"type": "null"}
+      ]
+    },
+    "selected_strategy_id": {"type": "null"},
+    "actionable": {"const": false},
+    "shadow_only": {"const": true},
+    "status": {"enum": ["completed", "unavailable", "failed"]},
+    "outcome_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"status": {"const": "completed"}}, "required": ["status"]},
+      "then": {
+        "properties": {
+          "pipeline_assessment": {"$ref": "https://athena.local/schemas/athena_i0_i4_unified_shadow_pipeline.v1.schema.json"},
+          "stage_statuses": {"properties": {
+            "I0": {"const": "completed"}, "I1": {"const": "completed"},
+            "I2": {"const": "completed"}, "I3": {"const": "completed"}, "I4": {"const": "completed"}
+          }}
+        }
+      }
+    },
+    {
+      "if": {"properties": {"status": {"enum": ["unavailable", "failed"]}}, "required": ["status"]},
+      "then": {"properties": {"pipeline_assessment": {"type": "null"}}}
+    }
+  ]
+}
