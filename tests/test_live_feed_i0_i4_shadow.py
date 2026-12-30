@@ -245,6 +245,14 @@ class LiveFeedI0I4ShadowTests(unittest.TestCase):
                 bridge.process(replace(event, instrument="ETHUSDT"), candle_history(event), "f" * 64, quality())
             with self.assertRaisesRegex(ValueError, "latest candle"):
                 bridge.process(event, candle_history(feed_event(OPEN - timedelta(minutes=15))), "f" * 64, quality())
+            history = candle_history(event, 4)
+            duplicate_history = (history[0], history[1], history[1], history[3])
+            duplicate = bridge.process(event, duplicate_history, "f" * 64, quality())
+            self.assertEqual("candle_history_out_of_order_or_duplicate", duplicate.reason_codes[0])
+            invalid_candle = Candle(event.candle_open_utc, event.open, event.high, event.low,
+                                    float("nan"), event.volume)
+            invalid = bridge.process(event, (invalid_candle,), "f" * 64, quality())
+            self.assertEqual("candle_history_values_invalid", invalid.reason_codes[0])
             with self.assertRaises(ValueError):
                 FeedEvent(event.event_time_utc, event.candle_open_utc, event.candle_close_utc,
                           event.local_receipt_utc, event.instrument, event.interval,
@@ -261,7 +269,7 @@ class LiveFeedI0I4ShadowTests(unittest.TestCase):
             self.assertEqual(3, len(gapped))
             self.assertEqual("unavailable", result.status)
             self.assertIsNone(result.i0_snapshot)
-            self.assertEqual("feed_quality_not_healthy", result.reason_codes[0])
+            self.assertEqual("candle_history_gap", result.reason_codes[0])
 
     def test_journal_restart_recovers_one_shot_input_identity(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -425,6 +425,8 @@ class FeedToI0I4ShadowBridge:
                 feed_quality: FeedQuality) -> LiveFeedShadowOutcome:
         if type(event) is not FeedEvent or not event.completed:
             raise ValueError("bridge accepts only canonical completed feed events")
+        for name in ("event_time_utc", "candle_open_utc", "candle_close_utc", "local_receipt_utc"):
+            _utc(getattr(event, name), name)
         if (event.instrument != "BTCUSDT" or event.interval != "15m"
                 or self.manifest["venue"] != "BINANCE_USDM"):
             raise ValueError("feed instrument/venue/interval mismatch")
@@ -436,6 +438,36 @@ class FeedToI0I4ShadowBridge:
             raise ValueError("latest candle does not match the completed feed event")
         if any(type(candle) is not Candle for candle in candles):
             raise TypeError("intelligence input must contain canonical Candle values")
+        if any(not isinstance(candle.timestamp, datetime) or candle.timestamp.tzinfo is None
+               or candle.timestamp.utcoffset() != timedelta(0)
+               for candle in candles):
+            return self._unavailable(event, input_record_sha256, feed_quality,
+                                     "candle_history_timestamp_not_utc", None, None)
+        for candle in candles:
+            values = (candle.open, candle.high, candle.low, candle.close)
+            if (not all(isinstance(value, (int, float)) and not isinstance(value, bool)
+                        and math.isfinite(value) and value > 0 for value in values)
+                    or (candle.volume is not None and
+                        (not isinstance(candle.volume, (int, float)) or isinstance(candle.volume, bool)
+                         or not math.isfinite(candle.volume) or candle.volume < 0))
+                    or candle.low > min(candle.open, candle.close)
+                    or candle.high < max(candle.open, candle.close)):
+                return self._unavailable(event, input_record_sha256, feed_quality,
+                                         "candle_history_values_invalid", None, None)
+        opened = event.candle_open_utc
+        if (opened.minute % 15 or opened.second or opened.microsecond
+                or event.candle_close_utc != opened + timedelta(minutes=15)):
+            return self._unavailable(event, input_record_sha256, feed_quality,
+                                     "candle_interval_mismatch", None, None)
+        interval = timedelta(minutes=15)
+        for previous, current in zip(candles, candles[1:]):
+            difference = current.timestamp - previous.timestamp
+            if difference <= timedelta(0):
+                return self._unavailable(event, input_record_sha256, feed_quality,
+                                         "candle_history_out_of_order_or_duplicate", None, None)
+            if difference != interval:
+                return self._unavailable(event, input_record_sha256, feed_quality,
+                                         "candle_history_gap", None, None)
         if feed_quality.state not in {"healthy", "accepted_by_feed"}:
             return self._unavailable(event, input_record_sha256, feed_quality,
                                      "feed_quality_not_healthy", None, None)
@@ -749,7 +781,7 @@ def run_live_shadow(output_root: Path, *, duration_seconds: int = 86_400,
     }
     latency_ms: list[float] = []
     integration_errors: list[dict[str, str]] = []
-    journal_failure = False
+    integration_failure = False
     original_connection_changed = feed.connection_changed
 
     def connection_changed(connected: bool, at_utc: datetime, *, unexpected: bool = False) -> None:
@@ -775,7 +807,7 @@ def run_live_shadow(output_root: Path, *, duration_seconds: int = 86_400,
     original_process_message = feed.process_message
 
     def process_message(message: dict[str, Any], receipt_time_utc: datetime) -> str:
-        nonlocal journal_failure
+        nonlocal integration_failure
         result = original_process_message(message, receipt_time_utc)
         if result != "accepted":
             return result
@@ -803,9 +835,8 @@ def run_live_shadow(output_root: Path, *, duration_seconds: int = 86_400,
                 })
             except Exception:
                 pass
-            if isinstance(exc, OSError):
-                journal_failure = True
-                feed.persistence_status = "failed"
+            integration_failure = True
+            feed.persistence_status = "failed"
         return result
 
     feed.process_message = process_message
@@ -828,7 +859,7 @@ def run_live_shadow(output_root: Path, *, duration_seconds: int = 86_400,
     process_started_monotonic = time.monotonic()
 
     def should_stop() -> bool:
-        if journal_failure:
+        if integration_failure:
             return True
         first = connection_state["first_connection_monotonic"]
         if first is not None:
@@ -887,7 +918,7 @@ def run_live_shadow(output_root: Path, *, duration_seconds: int = 86_400,
         "observation_seconds_from_first_connection": observation_seconds,
         "observation_target_reached": observation_seconds >= duration_seconds,
         "interrupted_by_operator": interrupted,
-        "journal_failure": journal_failure,
+        "integration_failure_stop_requested": integration_failure,
         "feed_capture": {
             "records": feed.capture.record_count,
             "terminal_hash": feed.capture.previous_hash,

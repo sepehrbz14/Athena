@@ -33,7 +33,7 @@ Replay first performs read-only SHA-256 chain and checkpoint validation of the a
 
 - Feed-rejected, incomplete, duplicate, out-of-order, or malformed frames never reach the intelligence bridge. Their feed integrity records remain in the feed capture.
 - Each accepted candle is keyed by the feed's venue/symbol/interval/open-time idempotency key and bound to its feed record hash. A repeat with the same key and same source/output is not appended again; a changed source or output for the same key fails closed.
-- The outcome journal is a separate append-only hash chain. A journal write failure marks feed persistence failed and requests feed shutdown. The feed capture records the failure when storage still permits it; the final summary reports any accepted candle without a corresponding outcome.
+- The outcome journal is a separate append-only hash chain. A bridge or journal exception marks integration persistence failed and requests feed shutdown. The feed capture records the failure when storage still permits it; the final summary reports any accepted candle without a corresponding outcome.
 - Component failures are preserved by I0 as unavailable assessments; I1 remains abstaining. Provider, provenance, or pipeline exceptions become an explicit failed outcome; no fallback model or portfolio snapshot is substituted.
 - Reconnects remain handled by the accepted feed. The live runner records connection intervals, clock synchronization attempts, health, capture hashes, per-candle processing latency, stage counts, and outcome IDs.
 
